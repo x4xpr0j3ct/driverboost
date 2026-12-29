@@ -27,10 +27,12 @@ internal static class NvidiaSource
     public static async Task<(string Version, string Url)?> GetLatestAsync(string product, CancellationToken ct)
     {
         var xml = XDocument.Parse(await Downloader.GetTextAsync(Products, ct));
-        var match = xml.Descendants("LookupValue").FirstOrDefault(e => string.Equals((string?)e.Element("Name"), product, StringComparison.OrdinalIgnoreCase));
+        var match = xml.Descendants("LookupValue").FirstOrDefault(e => // La liste écrit « GeForce RTX 3060 » mais « NVIDIA GeForce RTX 5080 ».
+            NvidiaVersion.ProductName((string?)e.Element("Name") ?? "").Equals(product, StringComparison.OrdinalIgnoreCase));
         if (match is null || !int.TryParse((string?)match.Attribute("ParentID"), out var series) || !int.TryParse((string?)match.Element("Value"), out var id))
         {
-            Log.Info($"Carte NVIDIA non reconnue : {product}");
+            var similar = xml.Descendants("Name").Select(e => e.Value).Where(n => n.Contains(product.Split(' ')[^1], StringComparison.OrdinalIgnoreCase)).Take(8);
+            Log.Info($"Carte NVIDIA non reconnue : {product}. Noms proches : {string.Join(", ", similar)}");
             return null;
         }
         var os = Environment.OSVersion.Version.Build >= 22000 ? 135 : 57; // Windows 11 ou 10, en 64 bits

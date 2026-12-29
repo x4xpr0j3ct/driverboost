@@ -84,17 +84,25 @@ public static class Downloader
             using var stream = File.OpenRead(file);
             if (!Convert.ToHexString(SHA256.HashData(stream)).Equals(sha256, StringComparison.OrdinalIgnoreCase)) return false;
         }
-        return DownloadPolicy.IsTrustedPublisher(publisher) && HasValidSignature(file) && Signer(file) == publisher;
+        return DownloadPolicy.IsTrustedPublisher(publisher) && HasValidSignature(file)
+            && (Signer(file) == publisher || Signer(file, organization: true) == publisher);
     }
 
-    public static string? Signer(string file)
+    /// <summary>
+    /// Nom du signataire, ou son organisation : Microsoft signe .NET sous le nom « .NET », avec « Microsoft Corporation »
+    /// comme organisation. L'autorité de certification vérifie l'organisation, elle est donc aussi fiable que le nom.
+    /// </summary>
+    public static string? Signer(string file, bool organization = false)
     {
         try
         {
 #pragma warning disable SYSLIB0057 // Seule API .NET qui lit le signataire Authenticode d'un fichier.
             using var certificate = new X509Certificate2(X509Certificate.CreateFromSignedFile(file));
 #pragma warning restore SYSLIB0057
-            return certificate.GetNameInfo(X509NameType.SimpleName, false);
+            return organization
+                ? certificate.SubjectName.EnumerateRelativeDistinguishedNames().Where(n => !n.HasMultipleElements && n.GetSingleElementType().Value == "2.5.4.10")
+                    .Select(n => n.GetSingleElementValue()).FirstOrDefault()
+                : certificate.GetNameInfo(X509NameType.SimpleName, false);
         }
         catch (CryptographicException) { return null; }
     }

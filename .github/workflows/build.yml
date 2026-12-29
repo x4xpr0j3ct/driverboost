@@ -55,6 +55,7 @@ jobs:
             throw "Autotest : $($p.ExitCode)"
           }
       - name: Captures d'écran
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           foreach ($theme in 'dark', 'light') {
@@ -62,6 +63,7 @@ jobs:
             if ($p.ExitCode -ne 0 -or (Get-ChildItem "out/$theme").Count -ne 17) { throw "Captures $theme : $($p.ExitCode)" }
           }
       - name: Analyse planifiée, fenêtre et icône
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           $exe = "$env:ProgramFiles\PilotePlus\PilotePlus.exe"
@@ -86,6 +88,7 @@ jobs:
           if (-not (Main)) { throw "PilotePlus s'est arrêté au lieu de rester près de l'horloge" }
           # Laissé ouvert : la désinstallation doit le fermer elle-même.
       - name: Désinstallation
+        if: ${{ !cancelled() }}
         shell: pwsh
         run: |
           Start-Process "$env:ProgramFiles\PilotePlus\Uninstall.exe" "/S _?=$env:ProgramFiles\PilotePlus" -Wait

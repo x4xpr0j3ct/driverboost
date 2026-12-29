@@ -23,7 +23,7 @@ public sealed class WindowsPlatform : IPlatform
 
         progress.Report("scan.catalog");
         var catalog = await LoadCatalogAsync(warnings, ct);
-        machine = machine with { Support = catalog.FindMaker(machine.Maker) };
+        machine = machine with { Support = machine.Model.Contains("Virtual", StringComparison.OrdinalIgnoreCase) ? null : catalog.FindMaker(machine.Maker) };
 
         progress.Report("scan.components");
         var installed = await Task.Run(DeviceScanner.GetInstalledPrograms, ct);

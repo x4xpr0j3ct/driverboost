@@ -127,7 +127,7 @@ internal static class Diagnostic
             await step("NVIDIA " + name, async () =>
             {
                 var latest = await NvidiaSource.GetLatestAsync(name, CancellationToken.None);
-                line($"{latest}");
+                line(latest?.ToString() ?? File.ReadLines(AppPaths.LogFile).Last());
                 Check(latest is not null, "aucun pilote trouvé");
                 Check(NvidiaVersion.ToWindows(latest!.Value.Version, "32.0.15.7700") is not null, "version illisible");
                 if (name != "GeForce RTX 3060") return;
