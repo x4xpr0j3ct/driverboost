@@ -61,10 +61,35 @@ jobs:
             $p = Start-Process "$env:ProgramFiles\PilotePlus\PilotePlus.exe" "--screenshots `"$PWD\out\$theme`" --theme $theme --lang fr" -Wait -PassThru
             if ($p.ExitCode -ne 0 -or (Get-ChildItem "out/$theme").Count -ne 17) { throw "Captures $theme : $($p.ExitCode)" }
           }
+      - name: Analyse planifiée, fenêtre et icône
+        shell: pwsh
+        run: |
+          $exe = "$env:ProgramFiles\PilotePlus\PilotePlus.exe"
+          function Main { Get-Process PilotePlus -ErrorAction SilentlyContinue }
+          function Until($what, $seconds, $test) {
+            for ($i = 0; $i -lt $seconds; $i++) { if (& $test) { "ok : $what"; return }; Start-Sleep 1 }
+            Get-Content "$env:ProgramData\PilotePlus\PilotePlus.log" -Encoding utf8 -Tail 40
+            throw "Échec : $what"
+          }
+          $count = { (Select-String "$env:ProgramData\PilotePlus\PilotePlus.log" -Pattern 'Analyse :' -Encoding utf8).Count }
+          $before = & $count
+          Start-Process $exe --scheduled
+          Until 'analyse planifiée' 300 { (& $count) -gt $before }
+          if ((Main) -and (Main).MainWindowHandle -ne 0) { throw "L'analyse planifiée a ouvert une fenêtre" }
+          Start-Sleep 3
+          Start-Process $exe
+          Until 'fenêtre ouverte' 30 { (Main) -and (Main).MainWindowHandle -ne 0 }
+          if (@(Main).Count -ne 1) { throw "$(@(Main).Count) instances" }
+          (Main).CloseMainWindow() | Out-Null
+          Until 'fenêtre fermée' 15 { (Main) -and (Main).MainWindowHandle -eq 0 }
+          Start-Sleep 3
+          if (-not (Main)) { throw "PilotePlus s'est arrêté au lieu de rester près de l'horloge" }
+          # Laissé ouvert : la désinstallation doit le fermer elle-même.
       - name: Désinstallation
         shell: pwsh
         run: |
           Start-Process "$env:ProgramFiles\PilotePlus\Uninstall.exe" "/S _?=$env:ProgramFiles\PilotePlus" -Wait
+          if (Get-Process PilotePlus -ErrorAction SilentlyContinue) { throw "PilotePlus est resté ouvert" }
           if (Test-Path "$env:ProgramFiles\PilotePlus\PilotePlus.exe") { throw "Fichiers restants" }
           if (Test-Path "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\PilotePlus") { throw "Registre non nettoyé" }
       - uses: actions/upload-artifact@v4
