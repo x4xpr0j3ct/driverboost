@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- Numéro de version unique : programme, archive et installateur l'utilisent tous. -->
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>PilotePlus</Product>
     <Company>PilotePlus</Company>
     <Nullable>enable</Nullable>

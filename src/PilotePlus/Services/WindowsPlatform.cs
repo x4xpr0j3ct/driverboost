@@ -10,6 +10,7 @@ public sealed class WindowsPlatform : IPlatform
     private readonly HardwareService _hardware = new();
 
     public bool IsDemo => false;
+    public ITools Tools { get; } = new WindowsTools();
 
     public async Task<ScanResult> ScanAsync(IProgress<string> progress, CancellationToken ct)
     {
@@ -23,9 +24,7 @@ public sealed class WindowsPlatform : IPlatform
         var catalog = await LoadCatalogAsync(warnings, ct);
 
         progress.Report("scan.components");
-        var installed = await Task.Run(DeviceScanner.GetInstalledPrograms, ct);
-        var components = catalog.Components.Where(c => !c.X64Only || Environment.Is64BitOperatingSystem)
-            .ToLookup(c => Catalog.IsInstalled(c, installed, f => File.Exists(Shell.System32(Path.GetFileName(f)))));
+        var components = await Task.Run(() => SplitComponents(catalog), ct);
 
         progress.Report("scan.online");
         IReadOnlyList<DriverOffer> offers = [];
@@ -42,7 +41,14 @@ public sealed class WindowsPlatform : IPlatform
         return new ScanResult(devices, matches, [.. components[false]], [.. components[true]], catalog, warnings);
     }
 
-    private static async Task<Catalog> LoadCatalogAsync(List<string> warnings, CancellationToken ct)
+    /// <summary>Composants du catalogue, selon qu'ils sont installés (true) ou non (false).</summary>
+    internal static ILookup<bool, CatalogComponent> SplitComponents(Catalog catalog)
+    {
+        var installed = DeviceScanner.GetInstalledPrograms();
+        return catalog.Components.ToLookup(c => Catalog.IsInstalled(c, installed, f => File.Exists(Shell.System32(Path.GetFileName(f)))));
+    }
+
+    internal static async Task<Catalog> LoadCatalogAsync(List<string> warnings, CancellationToken ct)
     {
         try { return Catalog.Parse(await Downloader.GetTextAsync(AppInfo.CatalogUrl, ct)); }
         catch (Exception e) when (e is HttpRequestException or JsonException || (e is OperationCanceledException && !ct.IsCancellationRequested))

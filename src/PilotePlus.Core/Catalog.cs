@@ -8,7 +8,7 @@ public sealed record CatalogVendor(string Name, string[] Match, string Url);
 /// <summary>Composant nécessaire à certains jeux (Visual C++, DirectX, XNA).</summary>
 public sealed record CatalogComponent(
     string Id, string Name, string Version, string Url, string Publisher,
-    string SilentArgs = "", string? DetectName = null, string? DetectFile = null, bool X64Only = false);
+    string SilentArgs = "", string? DetectName = null, string? DetectFile = null);
 
 /// <summary>Pilote publié par un fabricant, sous forme d'installateur signé.</summary>
 public sealed record CatalogDriver(

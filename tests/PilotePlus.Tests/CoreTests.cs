@@ -75,6 +75,20 @@ public class DriverMatcherTests
     public void Catalog_offers_for_absent_devices_are_dropped() =>
         Assert.Empty(DriverMatcher.Match([Dev()], [Offer(source: OfferSource.Catalog, hw: @"PCI\VEN_10DE")]));
 
+    [Theory]
+    [InlineData("2026-12-20", false, true)]
+    [InlineData("2026-12-20", true, false)]
+    [InlineData("2026-11-01", true, true)]
+    public void Stability_first_waits_thirty_days(string date, bool stability, bool expected)
+    {
+        var match = Assert.Single(DriverMatcher.Match([Dev()], [Offer(date: date)]));
+        Assert.Equal(expected, DriverMatcher.IsRecommended(match, stability, new DateOnly(2026, 12, 29)));
+    }
+
+    [Fact]
+    public void Missing_driver_is_recommended_even_if_recent() => Assert.True(DriverMatcher.IsRecommended(
+        Assert.Single(DriverMatcher.Match([Dev(version: null, error: 28)], [Offer(date: "2026-12-28")])), true, new DateOnly(2026, 12, 29)));
+
     [Fact]
     public void Disabled_device_is_not_a_problem() => Assert.False(Dev(error: 22).HasProblem);
 }
@@ -153,4 +167,26 @@ public class CatalogTests
     [Fact]
     public void Unknown_schema_is_refused() =>
         Assert.Throws<JsonException>(() => Catalog.Parse("""{ "schema": 2, "updated": "2026-01-01" }"""));
+}
+
+public class ScanScheduleTests
+{
+    [Theory]
+    [InlineData("daily", "ScheduleByDay")]
+    [InlineData("weekly", "Tuesday")]
+    [InlineData("monthly", "ScheduleByMonth")]
+    public void Builds_a_task_for_each_frequency(string frequency, string expected)
+    {
+        var xml = System.Xml.Linq.XDocument.Parse(ScanSchedule.ToXml(frequency, DayOfWeek.Tuesday, 9, @"C:\Program Files\A & B\PilotePlus.exe", "S-1-5-21"));
+        Assert.Contains(xml.Descendants(), e => e.Name.LocalName == expected);
+        Assert.Equal(@"C:\Program Files\A & B\PilotePlus.exe", xml.Descendants().Single(e => e.Name.LocalName == "Command").Value);
+        Assert.EndsWith("T09:00:00", xml.Descendants().Single(e => e.Name.LocalName == "StartBoundary").Value);
+    }
+
+    [Theory]
+    [InlineData("hourly", 9)]
+    [InlineData("daily", 24)]
+    [InlineData("daily", -1)]
+    public void Refuses_invalid_values(string frequency, int hour) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => ScanSchedule.ToXml(frequency, DayOfWeek.Monday, hour, "a", "b"));
 }

@@ -51,6 +51,15 @@ public static class DriverMatcher
         };
     }
 
+    /// <summary>Vrai si le pilote mérite d'être proposé d'office, faux s'il doit rester facultatif.</summary>
+    /// <param name="stabilityFirst">Laisse 30 jours aux nouvelles versions pour faire leurs preuves.</param>
+    public static bool IsRecommended(DriverMatch match, bool stabilityFirst, DateOnly today) => match.Rank switch
+    {
+        OfferRank.Missing => true, // un pilote récent vaut mieux qu'aucun pilote
+        OfferRank.Newer => !stabilityFirst || match.Offer.Date is not { } date || date <= today.AddDays(-30),
+        _ => false,
+    };
+
     // Même règle que Windows : la date d'abord, la version ensuite.
     private static int? Compare(DateOnly? dateA, string? versionA, DateOnly? dateB, string? versionB)
     {

@@ -32,6 +32,7 @@ public sealed record LiveStats(double? CpuLoad, double? CpuTemp, double? GpuLoad
 public interface IPlatform : IDisposable
 {
     bool IsDemo { get; }
+    ITools Tools { get; }
     Task<ScanResult> ScanAsync(IProgress<string> progress, CancellationToken ct);
 
     Task<bool> CreateRestorePointAsync(string description);
