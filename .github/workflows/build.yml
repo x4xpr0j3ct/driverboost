@@ -115,4 +115,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           test -f "dist/PilotePlus-${TAG#v}-Setup.exe" || { echo "Le tag $TAG ne correspond pas à la version du programme"; exit 1; }
-          gh release create "$TAG" dist/* --title "PilotePlus ${TAG#v}" --generate-notes
+          # La version peut déjà exister si le tag a été créé depuis la page « Releases ».
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "PilotePlus ${TAG#v}" --generate-notes
+          fi
