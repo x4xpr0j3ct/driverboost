@@ -1,0 +1,387 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:PilotePlus.ViewModels"
+                    xmlns:v="clr-namespace:PilotePlus.Views"
+                    xmlns:s="clr-namespace:PilotePlus.Services">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/PilotePlus;component/Themes/Styles.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- ===== Pilotes ===== -->
+    <DataTemplate DataType="{x:Type vm:DriverRow}">
+        <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,6">
+            <Grid MinHeight="36">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanCheck}" VerticalAlignment="Center"
+                          Visibility="{Binding CanInstall, Converter={StaticResource Show}}" AutomationProperties.Name="{Binding Name}" />
+                <v:Icon Grid.Column="1" Kind="{Binding Icon}" Width="24" Height="24" Margin="4,0,14,0">
+                    <v:Icon.Style>
+                        <Style TargetType="v:Icon">
+                            <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsProblem}" Value="True"><Setter Property="TextElement.Foreground" Value="{DynamicResource Warn}" /></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </v:Icon.Style>
+                </v:Icon>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Visibility="{Binding ShowDetail, Converter={StaticResource Show}}" />
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource Small}" Foreground="{DynamicResource Danger}" Visibility="{Binding IsFailed, Converter={StaticResource Show}}" />
+                </StackPanel>
+                <TextBlock Grid.Column="3" Text="{Binding Available}" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="16,0" ToolTip="{Binding Source}"
+                           Visibility="{Binding ShowButton, Converter={StaticResource Show}}" />
+                <Grid Grid.Column="4" MinWidth="130" VerticalAlignment="Center">
+                    <Button Content="{Binding ButtonText}" Visibility="{Binding ShowButton, Converter={StaticResource Show}}"
+                            Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShowButton}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <v:Icon Kind="check" Width="18" Height="18" Margin="0,0,6,0" TextElement.Foreground="{DynamicResource Good}" Visibility="{Binding IsDone, Converter={StaticResource Show}}" />
+                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Small}" Foreground="{DynamicResource Text}" />
+                        </StackPanel>
+                        <ProgressBar Width="120" Margin="0,6,0,0" IsIndeterminate="{Binding IsWorking}" Visibility="{Binding IsWorking, Converter={StaticResource Show}}" />
+                    </StackPanel>
+                </Grid>
+                <Button Grid.Column="5" Style="{StaticResource Quiet}" Margin="6,0,-6,0" v:ClickMenu.Enabled="True" ToolTip="{s:T row.more}" AutomationProperties.Name="{s:T row.more}"
+                        Visibility="{Binding HasMenu, Converter={StaticResource Show}, ConverterParameter=keep}"
+                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                    <Button.ContextMenu>
+                        <ContextMenu DataContext="{Binding PlacementTarget, RelativeSource={RelativeSource Self}}">
+                            <MenuItem Header="{Binding DataContext.VendorText}" Command="{Binding Tag.OpenVendorCommand}" CommandParameter="{Binding DataContext}"
+                                      Visibility="{Binding DataContext.Vendor, Converter={StaticResource Show}}" />
+                            <MenuItem Header="{s:T row.copyid}" Command="{Binding Tag.CopyIdCommand}" CommandParameter="{Binding DataContext}"
+                                      Visibility="{Binding DataContext.HardwareId, Converter={StaticResource Show}}" />
+                            <MenuItem Header="{s:T row.ignore}" Command="{Binding Tag.IgnoreCommand}" CommandParameter="{Binding DataContext}"
+                                      Visibility="{Binding DataContext.CanIgnore, Converter={StaticResource Show}}" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                    <v:Icon Kind="more" Width="20" Height="20" />
+                </Button>
+            </Grid>
+        </Border>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:DriverGroup}">
+        <StackPanel Margin="0,0,0,14" Visibility="{Binding IsVisible, Converter={StaticResource Show}}">
+            <DockPanel Margin="2,0,0,4">
+                <ToggleButton DockPanel.Dock="Right" Style="{StaticResource Chevron}" IsChecked="{Binding IsExpanded}" AutomationProperties.Name="{Binding Header}" />
+                <CheckBox IsChecked="{Binding IsChecked}" IsThreeState="False" Margin="13,0,0,0" Visibility="{Binding CanCheck, Converter={StaticResource Show}}">
+                    <TextBlock Text="{Binding Header}" FontSize="13" Foreground="{DynamicResource Muted}" />
+                </CheckBox>
+                <TextBlock Text="{Binding Header}" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="13,0,0,0"
+                           Visibility="{Binding CanCheck, Converter={StaticResource Show}, ConverterParameter=not}" />
+            </DockPanel>
+            <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Visibility="{Binding IsExpanded, Converter={StaticResource Show}}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:DriversViewModel}">
+        <UserControl Focusable="False">
+            <Grid>
+                <!-- Avant la première analyse -->
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Visibility="{Binding IsIdle, Converter={StaticResource Show}}">
+                    <v:Icon Kind="chip" Width="84" Height="84" Margin="0,0,0,24" TextElement.Foreground="{DynamicResource Accent}" />
+                    <TextBlock Style="{StaticResource H1}" Text="{s:T idle.title}" TextAlignment="Center" />
+                    <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{s:T idle.text}" TextAlignment="Center" Margin="0,10,0,28" />
+                    <Button Style="{StaticResource Primary}" Content="{s:T btn.scan}" Command="{Binding ScanCommand}" FontSize="17" Padding="56,14" HorizontalAlignment="Center" />
+                    <TextBlock Style="{StaticResource Small}" Text="{Binding LastScan}" TextAlignment="Center" Margin="0,18,0,0" />
+                </StackPanel>
+
+                <!-- Pendant l'analyse -->
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520" Visibility="{Binding IsScanning, Converter={StaticResource Show}}">
+                    <TextBlock Style="{StaticResource H1}" Text="{s:T scan.title}" TextAlignment="Center" />
+                    <ProgressBar IsIndeterminate="{Binding IsScanning}" Width="340" Margin="0,24" />
+                    <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{Binding ScanStep}" TextAlignment="Center" />
+                    <Button Content="{s:T btn.cancel}" Command="{Binding CancelCommand}" HorizontalAlignment="Center" Margin="0,28,0,0" />
+                </StackPanel>
+
+                <!-- Résultats -->
+                <DockPanel Visibility="{Binding HasResults, Converter={StaticResource Show}}">
+                    <Grid DockPanel.Dock="Top" Margin="0,4,12,18">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,20,0" Visibility="{Binding IsUpdating, Converter={StaticResource Show}, ConverterParameter=not}">
+                            <TextBlock Style="{StaticResource H1}">
+                                <Run Text="{Binding SummaryA, Mode=OneWay}" Foreground="{DynamicResource Accent}" /><Run Text="{Binding SummaryJoin, Mode=OneWay}" /><Run Text="{Binding SummaryB, Mode=OneWay}" Foreground="{DynamicResource Accent}" />
+                            </TextBlock>
+                        </StackPanel>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,20,0" Visibility="{Binding IsUpdating, Converter={StaticResource Show}}">
+                            <TextBlock Style="{StaticResource H1}" Text="{Binding Progress}" />
+                            <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Margin="0,10,0,0" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource Primary}" Content="{Binding UpdateText}" Command="{Binding UpdateSelectedCommand}" Visibility="{Binding IsUpdating, Converter={StaticResource Show}, ConverterParameter=not}" />
+                            <Button Content="{s:T btn.stop}" Command="{Binding CancelCommand}" Padding="24,10" Visibility="{Binding IsUpdating, Converter={StaticResource Show}}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Margin="0,0,12,12" Visibility="{Binding NeedsReboot, Converter={StaticResource Show}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="{s:T btn.restart}" Command="{Binding RebootCommand}" />
+                            <TextBlock Text="{s:T sum.reboot}" Foreground="{DynamicResource Text}" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Warnings}" Focusable="False" Margin="0,0,12,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Background="{DynamicResource WarnSoft}" Margin="0,0,0,12">
+                                    <DockPanel>
+                                        <v:Icon Kind="warning" Margin="0,0,12,0" TextElement.Foreground="{DynamicResource Warn}" />
+                                        <TextBlock Text="{Binding}" Foreground="{DynamicResource Text}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button DockPanel.Dock="Bottom" Command="{Binding ScanCommand}" HorizontalAlignment="Left" Padding="14,8" Margin="0,12,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Kind="refresh" Width="18" Height="18" Margin="0,0,8,0" />
+                            <TextBlock Text="{s:T btn.rescan}" />
+                        </StackPanel>
+                    </Button>
+                    <Grid DockPanel.Dock="Top" HorizontalAlignment="Right" Width="240" Margin="0,0,12,8">
+                        <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" FontSize="13" AutomationProperties.Name="{s:T search}" />
+                        <v:Icon Kind="search" Width="16" Height="16" HorizontalAlignment="Left" Margin="9,0,0,0" IsHitTestVisible="False" TextElement.Foreground="{DynamicResource Muted}" />
+                        <TextBlock Text="{s:T search}" Style="{StaticResource Small}" Margin="33,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                   Visibility="{Binding Search, Converter={StaticResource Show}, ConverterParameter=not}" />
+                    </Grid>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,0,12,0" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Grid>
+        </UserControl>
+    </DataTemplate>
+
+    <!-- ===== Boost ===== -->
+    <DataTemplate x:Key="CheckRow" DataType="{x:Type vm:CheckItem}">
+        <CheckBox IsChecked="{Binding IsChecked}" Margin="0,6">
+            <StackPanel>
+                <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" />
+            </StackPanel>
+        </CheckBox>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:BoostViewModel}">
+        <ScrollViewer>
+            <StackPanel Margin="0,4,12,12">
+                <DockPanel Margin="0,0,0,18">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" VerticalAlignment="Center" />
+                    <StackPanel Margin="0,0,24,0">
+                        <TextBlock Style="{StaticResource H1}" Text="{s:T boost.title}" />
+                        <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{Binding Description}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </DockPanel>
+                <ProgressBar IsIndeterminate="{Binding IsBusy}" Margin="0,0,0,14" Visibility="{Binding IsBusy, Converter={StaticResource Show}}" />
+                <StackPanel IsEnabled="{Binding IsInactive}" Visibility="{Binding IsInactive, Converter={StaticResource Show}}">
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <CheckBox IsChecked="{Binding HighPerformance}">
+                            <StackPanel>
+                                <TextBlock Text="{s:T boost.power}" FontSize="14" />
+                                <TextBlock Text="{s:T boost.power.text}" Style="{StaticResource Small}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{s:T boost.services}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T boost.noservices}" Visibility="{Binding NoServices, Converter={StaticResource Show}}" />
+                            <ItemsControl ItemsSource="{Binding Services}" ItemTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{s:T boost.apps}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T boost.noapps}" Visibility="{Binding NoApps, Converter={StaticResource Show}}" />
+                            <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource CheckRow}" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+
+    <!-- ===== Infos PC ===== -->
+    <Style x:Key="LiveValue" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Text}" />
+        <Setter Property="Margin" Value="0,2,0,8" />
+    </Style>
+    <DataTemplate DataType="{x:Type vm:HardwareViewModel}">
+        <ScrollViewer>
+            <StackPanel Margin="0,4,12,12">
+                <DockPanel Margin="0,0,0,18">
+                    <Button DockPanel.Dock="Right" Content="{Binding CopyText}" Command="{Binding CopyCommand}" Padding="16,10" />
+                    <TextBlock Style="{StaticResource H1}" Text="{s:T info.title}" VerticalAlignment="Center" />
+                </DockPanel>
+                <UniformGrid Columns="3" Margin="-6,0,-6,12">
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T info.cpu}" />
+                            <TextBlock Style="{StaticResource LiveValue}" Text="{Binding CpuText}" />
+                            <ProgressBar Value="{Binding CpuValue, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding CpuDetail}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T info.gpu}" />
+                            <TextBlock Style="{StaticResource LiveValue}" Text="{Binding GpuText}" />
+                            <ProgressBar Value="{Binding GpuValue, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding GpuDetail}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T info.memory}" />
+                            <TextBlock Style="{StaticResource LiveValue}" Text="{Binding MemoryText}" />
+                            <ProgressBar Value="{Binding MemoryValue, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{Binding MemoryDetail}" Margin="0,8,0,0" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+                <ProgressBar IsIndeterminate="{Binding IsLoading}" Visibility="{Binding IsLoading, Converter={StaticResource Show}}" />
+                <ItemsControl ItemsSource="{Binding Sections}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <DockPanel>
+                                    <v:Icon Kind="{Binding Icon}" Width="24" Height="24" Margin="0,2,16,0" VerticalAlignment="Top" TextElement.Foreground="{DynamicResource Accent}" />
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource H2}" Text="{Binding Title}" />
+                                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Grid Margin="0,3">
+                                                        <Grid.ColumnDefinitions><ColumnDefinition Width="170" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                                        <TextBlock Style="{StaticResource Small}" FontSize="13.5" Text="{Binding Label}" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13.5" Foreground="{DynamicResource Text}" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DataTemplate>
+
+    <!-- ===== Sauvegardes ===== -->
+    <DataTemplate DataType="{x:Type vm:BackupsViewModel}">
+        <UserControl Focusable="False">
+            <DockPanel Margin="0,4,0,0">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,12,18">
+                    <TextBlock Style="{StaticResource H1}" Text="{s:T bak.title}" />
+                    <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{s:T bak.text}" Margin="0,6,0,0" />
+                    <ProgressBar IsIndeterminate="{Binding IsBusy}" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Show}}" />
+                </StackPanel>
+                <Grid>
+                    <Border Style="{StaticResource Card}" VerticalAlignment="Top" Margin="0,0,12,0" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}">
+                        <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{s:T bak.empty}" />
+                    </Border>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,0,12,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Content="{s:T bak.restore}" Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Quiet}" Margin="6,0,-6,0" ToolTip="{s:T bak.delete}" AutomationProperties.Name="{s:T bak.delete}"
+                                                        Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+                                                    <v:Icon Kind="close" Width="18" Height="18" />
+                                                </Button>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource Text}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Detail}" Style="{StaticResource Small}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </UserControl>
+    </DataTemplate>
+
+    <!-- ===== Réglages ===== -->
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+        <UserControl Focusable="False">
+            <ScrollViewer>
+                <StackPanel Margin="0,4,12,12">
+                    <TextBlock Style="{StaticResource H1}" Text="{s:T set.title}" Margin="0,0,0,18" />
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.appearance}" />
+                            <DockPanel Margin="0,4">
+                                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Themes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Theme}" AutomationProperties.Name="{s:T set.theme}" />
+                                <TextBlock Text="{s:T set.theme}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <DockPanel Margin="0,4">
+                                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Languages}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{s:T set.language}" />
+                                <TextBlock Text="{s:T set.language}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.safety}" />
+                            <CheckBox IsChecked="{Binding CreateRestorePoint}" Margin="0,6"><TextBlock Text="{s:T set.restorepoint}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                            <CheckBox IsChecked="{Binding BackupDrivers}" Margin="0,6"><TextBlock Text="{s:T set.backup}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.ignored}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T set.ignored.none}" Visibility="{Binding NoIgnored, Converter={StaticResource Show}}" />
+                            <ItemsControl ItemsSource="{Binding Ignored}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,4">
+                                            <Button DockPanel.Dock="Right" Content="{s:T set.unignore}" Command="{Binding DataContext.UnignoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.about}" />
+                            <TextBlock Text="{Binding VersionText}" FontSize="14" Foreground="{DynamicResource Text}" />
+                            <TextBlock Style="{StaticResource Small}" Text="{s:T set.credits}" Margin="0,4,0,12" />
+                            <WrapPanel>
+                                <Button Content="{s:T set.checkupdate}" Command="{Binding CheckUpdateCommand}" Margin="0,0,8,0" />
+                                <Button Content="{s:T set.log}" Command="{Binding OpenLogCommand}" />
+                                <TextBlock Style="{StaticResource Small}" Text="{Binding UpdateText}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </UserControl>
+    </DataTemplate>
+</ResourceDictionary>

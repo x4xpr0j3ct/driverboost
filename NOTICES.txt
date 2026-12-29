@@ -1,0 +1,13 @@
+PilotePlus utilise les composants suivants / PilotePlus uses these components:
+
+LibreHardwareMonitorLib   MPL-2.0   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+CommunityToolkit.Mvvm     MIT       https://github.com/CommunityToolkit/dotnet
+.NET, WPF                 MIT       https://github.com/dotnet
+HidSharp                  Apache-2.0  https://software.seekye.com/hidsharp
+BlackSharp.Core           MPL-2.0   https://github.com/Blacktempel/BlackSharp
+DiskInfoToolkit           MPL-2.0   https://github.com/Blacktempel/DiskInfoToolkit
+RAMSPDToolkit-NDD         MPL-2.0   https://github.com/Blacktempel/RAMSPDToolkit
+Mono.Posix.NETStandard    MIT       https://github.com/mono/mono
+
+Le code source des composants sous MPL-2.0 est disponible aux adresses indiquées.
+Source code for MPL-2.0 components is available at the addresses above.
