@@ -31,11 +31,13 @@ internal static class Screenshots
         await Shot("01-accueil");
         await model.Drivers.ScanCommand.ExecuteAsync(null);
         await Shot("02-mises-a-jour");
-        // Second passage avec les premiers groupes repliés, pour voir la suite de la liste.
-        var folded = model.Drivers.Groups.Where(g => g.IsExpanded && g.TitleKey is not ("grp.machine" or "grp.uptodate")).ToList();
-        foreach (var g in folded) g.IsExpanded = false;
+        // Second passage avec seulement la fin de la liste dépliée.
+        var open = model.Drivers.Groups.Select(g => (Group: g, g.IsExpanded)).ToList();
+        foreach (var g in model.Drivers.Groups) g.IsExpanded = g.TitleKey is "grp.uptodate";
+        model.Drivers.Category = "drivers";
         await Shot("02b-suite");
-        foreach (var g in folded) g.IsExpanded = true;
+        model.Drivers.Category = "";
+        foreach (var (g, expanded) in open) g.IsExpanded = expanded;
         await model.Drivers.UpdateSelectedCommand.ExecuteAsync(null);
         await Shot("03-terminees");
         await Page("nav.boost", "04-boost");
