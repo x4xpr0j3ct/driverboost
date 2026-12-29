@@ -12,33 +12,77 @@ public sealed class WindowsPlatform : IPlatform
     public bool IsDemo => false;
     public ITools Tools { get; } = new WindowsTools();
 
-    public async Task<ScanResult> ScanAsync(IProgress<string> progress, CancellationToken ct)
+    public async Task<ScanResult> ScanAsync(ScanOptions options, IProgress<string> progress, CancellationToken ct)
     {
         var warnings = new List<string>();
 
         progress.Report("scan.devices");
         var devices = await Task.Run(DeviceScanner.GetDevices, ct);
+        var machine = await Task.Run(ReadMachine, ct);
         ct.ThrowIfCancellationRequested();
 
         progress.Report("scan.catalog");
         var catalog = await LoadCatalogAsync(warnings, ct);
+        machine = machine with { Support = catalog.FindMaker(machine.Maker) };
 
         progress.Report("scan.components");
-        var components = await Task.Run(() => SplitComponents(catalog), ct);
+        var installed = await Task.Run(DeviceScanner.GetInstalledPrograms, ct);
+        var components = options.Components ? await Task.Run(() => SplitComponents(catalog), ct) : Array.Empty<CatalogComponent>().ToLookup(_ => true);
 
         progress.Report("scan.online");
-        IReadOnlyList<DriverOffer> offers = [];
-        // La recherche Windows Update ne s'interrompt pas : on cesse simplement de l'attendre.
-        try { offers = await Task.Run(_windowsUpdate.Search, ct).WaitAsync(ct); }
-        catch (Exception e) when (e is not OperationCanceledException)
+        _windowsUpdate.Clear();
+        // Chaque source peut échouer sans priver des autres. Windows Update ne s'interrompt pas : on cesse de l'attendre.
+        var windowsUpdate = SearchWindowsUpdateAsync();
+        var nvidia = Try("warn.nvidia", () => NvidiaSource.FindAsync(devices, ct));
+        var apps = options.Apps ? Try("warn.winget", () => WingetClient.GetUpgradesAsync(ct)) : Task.FromResult<IReadOnlyList<ExtraUpdate>?>(null);
+        await Task.WhenAll(windowsUpdate, nvidia, apps);
+        ct.ThrowIfCancellationRequested();
+
+        var (drivers, software) = await windowsUpdate;
+        drivers ??= [];
+        List<ExtraUpdate> extras = [.. software ?? [], .. await apps ?? []];
+        if (options.Apps)
         {
-            Log.Error("Recherche Windows Update", e);
-            warnings.Add("warn.wu");
+            extras.AddRange(catalog.FindMissingBrands(devices, installed).Select(b => new ExtraUpdate(b.WingetId, ExtraKind.Brand, b.Name, null, null, false)));
+            extras.Add(new ExtraUpdate("store", ExtraKind.Store, Loc.T("extra.store"), null, null, false));
         }
 
-        var matches = DriverMatcher.Match(devices, offers.Concat(catalog.ToOffers()));
-        Log.Info($"Analyse : {devices.Count} périphériques, {offers.Count} offres Windows Update, {matches.Count} correspondances");
-        return new ScanResult(devices, matches, [.. components[false]], [.. components[true]], catalog, warnings);
+        var offers = drivers.Concat(options.WhqlOnly ? [] : catalog.ToOffers());
+        if (await nvidia is { } gpu) offers = offers.Append(gpu);
+        var matches = DriverMatcher.Match(devices, offers);
+        Log.Info($"Analyse : {devices.Count} périphériques, {drivers.Count} offres Windows Update, {matches.Count} correspondances, {extras.Count} autres");
+        return new ScanResult(devices, matches, [.. components[false]], [.. components[true]], extras, machine, catalog, warnings);
+
+        async Task<(IReadOnlyList<DriverOffer>?, IReadOnlyList<ExtraUpdate>?)> SearchWindowsUpdateAsync()
+        {
+            var found = await Try("warn.wu", () => Task.Run(_windowsUpdate.SearchDrivers, ct).WaitAsync(ct));
+            // Inutile d'attendre une seconde fois un service qui ne répond pas.
+            return (found, options.Windows && found is not null ? await Try("warn.windows", () => Task.Run(_windowsUpdate.SearchWindows, ct).WaitAsync(ct)) : null);
+        }
+
+        async Task<T?> Try<T>(string warning, Func<Task<T>> source)
+        {
+            try { return await source(); }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                Log.Error(warning, e);
+                lock (warnings) warnings.Add(warning);
+                return default;
+            }
+        }
+    }
+
+    private static MachineInfo ReadMachine()
+    {
+        string Read(string cls, string property) =>
+            DeviceScanner.Query($"SELECT {property} FROM {cls}").Select(o => { using (o) return o[property]?.ToString()?.Trim(); }).FirstOrDefault() ?? "";
+        var (maker, model) = (Read("Win32_ComputerSystem", "Manufacturer"), Read("Win32_ComputerSystem", "Model"));
+        // Un PC assemblé n'a pas de modèle à lui : c'est la carte mère qui compte.
+        if (maker.Length == 0 || new[] { "System manufacturer", "To Be Filled", "Default string", "O.E.M" }.Any(x => (maker + model).Contains(x, StringComparison.OrdinalIgnoreCase)))
+            (maker, model) = (Read("Win32_BaseBoard", "Manufacturer"), Read("Win32_BaseBoard", "Product"));
+        var date = Read("Win32_BIOS", "ReleaseDate");
+        return new MachineInfo(maker, model, Read("Win32_BIOS", "SMBIOSBIOSVersion"),
+            date.Length >= 8 && DateOnly.TryParseExact(date[..8], "yyyyMMdd", out var d) ? d : null, null);
     }
 
     /// <summary>Composants du catalogue, selon qu'ils sont installés (true) ou non (false).</summary>
@@ -80,8 +124,23 @@ public sealed class WindowsPlatform : IPlatform
         return await Task.Run(() => _windowsUpdate.Install(match.Offer.Id, progress), ct);
     }, match.Offer.Title);
 
-    public Task<InstallResult> InstallComponentAsync(CatalogComponent c, IProgress<InstallStep> progress, CancellationToken ct) =>
-        Guard(() => RunInstallerAsync(c.Url, c.Publisher, null, c.SilentArgs, progress, ct), c.Name);
+    public Task<InstallResult> InstallComponentAsync(CatalogComponent c, IProgress<InstallStep> progress, CancellationToken ct) => Guard(() =>
+    {
+        if (c.WingetId is null) return RunInstallerAsync(c.Url!, c.Publisher!, null, c.SilentArgs, progress, ct);
+        progress.Report(InstallStep.Install);
+        return WingetClient.InstallAsync(c.WingetId, upgrade: false);
+    }, c.Name);
+
+    public Task<InstallResult> InstallExtraAsync(ExtraUpdate update, IProgress<InstallStep> progress) => Guard(async () =>
+    {
+        progress.Report(InstallStep.Install);
+        return update.Kind switch
+        {
+            ExtraKind.Windows => await Task.Run(() => _windowsUpdate.Install(update.Id, progress)),
+            ExtraKind.Store => await Task.Run(StoreApps.StartUpdate) ? new InstallResult(true) : InstallResult.Fail(Loc.T("err.store")),
+            _ => await WingetClient.InstallAsync(update.Id, update.Kind == ExtraKind.App),
+        };
+    }, update.Name);
 
     private static async Task<InstallResult> RunInstallerAsync(
         string url, string publisher, string? sha256, string args, IProgress<InstallStep> progress, CancellationToken ct)

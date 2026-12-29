@@ -12,6 +12,7 @@ public sealed class DemoPlatform(int delay = 700) : IPlatform
     ];
 
     public bool IsDemo => true;
+    public ITools Tools { get; } = new DemoTools();
     public bool IsBoostActive { get; private set; }
 
     private static Device Dev(string name, string cls, string? version, string? date, string hw, int error = 0) =>
@@ -20,7 +21,7 @@ public sealed class DemoPlatform(int delay = 700) : IPlatform
     private static DriverOffer Offer(string title, string cls, string version, string date, string hw) =>
         new(title, OfferSource.WindowsUpdate, title, cls, "", version, DateOnly.Parse(date), [hw], 42_000_000);
 
-    public async Task<ScanResult> ScanAsync(IProgress<string> progress, CancellationToken ct)
+    public async Task<ScanResult> ScanAsync(ScanOptions options, IProgress<string> progress, CancellationToken ct)
     {
         foreach (var step in new[] { "scan.devices", "scan.catalog", "scan.components", "scan.online" })
         {
@@ -38,6 +39,8 @@ public sealed class DemoPlatform(int delay = 700) : IPlatform
             Dev("Realtek(R) Audio", "MEDIA", "6.0.9700.1", "2024-07-02", @"HDAUDIO\FUNC_01&VEN_10EC&DEV_0256"),
             Dev("Intel(R) Wireless Bluetooth(R)", "Bluetooth", "23.60.0.1", "2024-06-04", @"USB\VID_8087&PID_0AAA"),
             Dev("Samsung NVMe Controller", "SCSIAdapter", "3.3.0.2003", "2020-01-15", @"PCI\VEN_144D&DEV_A808"),
+            Dev("Alienware AW2725D", "Monitor", "1.0.0.0", "2026-10-07", @"MONITOR\DELA1F2"),
+            Dev("Concentrateur USB générique", "USB", "10.0.26100.1", "2026-12-04", @"USB\ROOT_HUB30"),
             Dev("Logitech G502", "Mouse", "2024.1.0.3", "2024-02-01", @"HID\VID_046D&PID_C08B"),
         ];
         DriverOffer[] offers =
@@ -47,8 +50,16 @@ public sealed class DemoPlatform(int delay = 700) : IPlatform
             Offer("INTEL - System - 10.1.18.2", "System", "10.1.18.2", "2024-03-12", @"PCI\VEN_8086&DEV_A323"),
             Offer("Realtek - Extension - 10.0.22621.12", "Extension", "10.0.22621.12", "2024-01-09", @"HDAUDIO\FUNC_01&VEN_10EC&DEV_0256"),
         ];
-        return new ScanResult(devices, DriverMatcher.Match(devices, offers), [.. catalog.Components.Where((_, i) => i is 0 or 2 or 4 or 5 or 8 or 9)],
-            [.. catalog.Components.Where((_, i) => i is 1 or 3 or 6 or 7)], catalog, []);
+        return new ScanResult(devices, DriverMatcher.Match(devices, offers), [.. catalog.Components.Where((_, i) => i is 4 or 6 or 8 or 12 or 13 or 15)],
+            [.. catalog.Components.Where((_, i) => i is 5 or 7 or 9 or 10 or 11 or 14)],
+            [
+                new("VideoLAN.VLC", ExtraKind.App, "VLC media player", "3.0.18", "3.0.21", true),
+                new("Mozilla.Firefox", ExtraKind.App, "Mozilla Firefox", "145.0", "146.0.1", true),
+                new("kb1", ExtraKind.Windows, "2026-12 Mise à jour cumulative pour Windows 11 (KB0000000)", null, "09/12/2026", true),
+                new("Logitech.GHUB", ExtraKind.Brand, "Logitech G HUB", null, null, false),
+                new("store", ExtraKind.Store, Loc.T("extra.store"), null, null, false),
+            ],
+            new MachineInfo("ASUSTeK COMPUTER INC.", "PRIME B360-PLUS", "3202", new(2023, 7, 10), catalog.FindMaker("ASUS")), catalog, []);
     }
 
     private async Task<InstallResult> InstallAsync(IProgress<InstallStep> progress, bool fails, bool reboot, params InstallStep[] steps)
@@ -62,6 +73,9 @@ public sealed class DemoPlatform(int delay = 700) : IPlatform
         InstallAsync(progress, match.Device?.ClassName == "", match.Device?.ClassName == "Display", InstallStep.Backup, InstallStep.Download, InstallStep.Install);
     public Task<InstallResult> InstallComponentAsync(CatalogComponent component, IProgress<InstallStep> progress, CancellationToken ct) =>
         InstallAsync(progress, false, false, InstallStep.Download, InstallStep.Verify, InstallStep.Install);
+
+    public Task<InstallResult> InstallExtraAsync(ExtraUpdate update, IProgress<InstallStep> progress) =>
+        InstallAsync(progress, false, update.Kind == ExtraKind.Windows, InstallStep.Download, InstallStep.Install);
 
     public Task<IReadOnlyList<DriverBackup>> GetBackupsAsync() => Task.FromResult<IReadOnlyList<DriverBackup>>([.. _backups]);
     public async Task<InstallResult> RestoreAsync(DriverBackup backup) { await Task.Delay(delay); return new(true); }
@@ -88,4 +102,38 @@ public sealed class DemoPlatform(int delay = 700) : IPlatform
     public Task<string?> CheckAppUpdateAsync() => Task.FromResult<string?>(null);
     public void Reboot() { }
     public void Dispose() { }
+}
+
+public sealed class DemoTools : ITools
+{
+    private static Task<ToolReport> Report(params (string Text, bool Ok)[] lines) =>
+        Task.FromResult(new ToolReport([.. lines.Select(l => new ToolLine(l.Text, l.Ok))]));
+
+    public Task<ToolReport> FixSoundAsync() => Report((Loc.T("fix.sound.services"), true), (Loc.T("fix.restarted", "Realtek(R) Audio"), true), (Loc.T("fix.sound.unmuted"), true));
+    public Task<ToolReport> FixNetworkAsync() => Report((Loc.T("fix.net.dhcp"), true), (Loc.T("fix.net.dns"), true), (Loc.T("fix.net.winsock"), true));
+    public Task<IReadOnlyList<Device>> GetDevicesAsync() => Task.FromResult<IReadOnlyList<Device>>(
+    [
+        new("a", "Périphérique USB inconnu", "USB", "", null, null, null, [], 43),
+        new("b", "Realtek(R) Audio", "MEDIA", "", "6.0.9700.1", new(2024, 7, 2), "oem4.inf", []),
+        new("c", "NVIDIA GeForce RTX 3060", "Display", "", "32.0.15.7700", new(2025, 8, 20), "oem9.inf", []),
+    ]);
+    public Task<ToolReport> FixDevicesAsync(IReadOnlyList<Device> devices) => Report([.. devices.Select(d => (Loc.T("fix.dev.ok", d.Name), true))]);
+    public Task<IReadOnlyList<GhostDevice>> GetGhostDevicesAsync() => Task.FromResult<IReadOnlyList<GhostDevice>>(
+        [new("1", "Clé USB SanDisk", "DiskDrive"), new("2", "Manette Xbox", "HIDClass"), new("3", "Écran Plug-and-Play générique", "Monitor")]);
+    public Task<ToolReport> RemoveGhostDevicesAsync(IReadOnlyList<GhostDevice> devices) => Report([.. devices.Select(d => (d.Name, true))]);
+    public Task<ToolReport> RemoveDriversAsync(IReadOnlyList<Device> devices) => Report([.. devices.Select(d => (Loc.T("fix.driver.removed", d.Name), true))]);
+    public Task<IReadOnlyList<CatalogComponent>> GetMissingComponentsAsync() => Task.FromResult<IReadOnlyList<CatalogComponent>>(
+        [new("x", "Microsoft Visual C++ 2010 Redistributable (x86)", "10.0.40219"), new("y", "DirectX 9.0c End-User Runtime", "9.29.1974")]);
+    public Task<ToolReport> InstallFromFolderAsync(string folder) => Report((@"Audio\hdxrt.inf", true));
+    public Task<ToolReport> ExportDriversAsync(string folder) => Report((Loc.T("off.exported", 42, folder), true));
+    public IReadOnlyList<DisplayState> GetDisplays() => [new("1", "Écran de démonstration", 1920, 1080, 2560, 1440, 144)];
+    public bool TryBestResolution(DisplayState display) => true;
+    public void KeepResolution(DisplayState display) { }
+    public void RevertResolution() { }
+    public Task<IReadOnlyList<CleanupItem>> AnalyzeCleanupAsync() => Task.FromResult<IReadOnlyList<CleanupItem>>(
+        [new("temp", 1_840_000_000, 3120), new("wintemp", 312_000_000, 540), new("reports", 48_000_000, 22), new("bin", 5_200_000_000, 87)]);
+    public Task<long> CleanAsync(IReadOnlyList<string> keys) => Task.FromResult(2_200_000_000L);
+    public void OpenScreenRecorder() { }
+    public bool CanSchedule => true;
+    public Task<bool> SetScheduleAsync(string frequency, DayOfWeek day, int hour) => Task.FromResult(true);
 }

@@ -31,6 +31,14 @@ public sealed partial class DialogViewModel : ObservableObject
     [ObservableProperty] public partial bool HasCancel { get; set; }
 
     public Task<bool> AskAsync(string title, string message, string accept) => ShowAsync(title, message, accept, true);
+    /// <summary>Sans réponse dans le délai, la réponse est non.</summary>
+    public async Task<bool> AskAsync(string title, string message, string accept, TimeSpan delay)
+    {
+        var answer = ShowAsync(title, message, accept, true);
+        if (await Task.WhenAny(answer, Task.Delay(delay)) != answer) Close("no");
+        return await answer;
+    }
+
     public Task TellAsync(string title, string message) => ShowAsync(title, message, Loc.T("btn.ok"), false);
 
     private Task<bool> ShowAsync(string title, string message, string accept, bool cancel)

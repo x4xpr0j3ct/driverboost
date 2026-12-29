@@ -11,15 +11,41 @@ internal sealed class WindowsUpdateSource
     private static dynamic Create(string progId) =>
         Activator.CreateInstance(Type.GetTypeFromProgID(progId, throwOnError: true)!)!;
 
-    public IReadOnlyList<DriverOffer> Search()
+    private const string Upgrades = "3689bdc8-b205-4af4-8d4a-a63924c5e9d5";
+
+    public void Clear() => _updates.Clear();
+
+    private static dynamic Find(string criteria)
     {
-        _updates.Clear();
         dynamic session = Create("Microsoft.Update.Session");
         session.ClientApplicationID = "PilotePlus";
         dynamic searcher = session.CreateUpdateSearcher();
         searcher.ServerSelection = 2; // Windows Update public
-        dynamic updates = searcher.Search("IsInstalled=0 and IsHidden=0 and Type='Driver'").Updates;
+        return searcher.Search(criteria).Updates;
+    }
 
+    /// <summary>Correctifs de Windows, de Defender et des autres produits Microsoft.</summary>
+    public IReadOnlyList<ExtraUpdate> SearchWindows()
+    {
+        dynamic updates = Find("IsInstalled=0 and IsHidden=0 and Type='Software'");
+        var list = new List<ExtraUpdate>();
+        for (var i = 0; i < (int)updates.Count; i++)
+        {
+            dynamic u = updates[i];
+            if ((bool)u.InstallationBehavior.CanRequestUserInput) continue; // demanderait des réponses à l'écran
+            string id = u.Identity.UpdateID;
+            _updates[id] = u;
+            // Les aperçus facultatifs (BrowseOnly) et les nouvelles versions de Windows sont affichés, mais pas cochés.
+            var recommended = !(bool)u.BrowseOnly;
+            for (var c = 0; c < (int)u.Categories.Count; c++) recommended &= (string)u.Categories.Item(c).CategoryID != Upgrades;
+            list.Add(new ExtraUpdate(id, ExtraKind.Windows, (string)u.Title, null, ((DateTime)u.LastDeploymentChangeTime).ToString("d", Loc.Culture), recommended));
+        }
+        return list;
+    }
+
+    public IReadOnlyList<DriverOffer> SearchDrivers()
+    {
+        dynamic updates = Find("IsInstalled=0 and IsHidden=0 and Type='Driver'");
         var offers = new List<DriverOffer>();
         for (var i = 0; i < (int)updates.Count; i++)
         {

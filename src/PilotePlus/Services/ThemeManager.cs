@@ -44,6 +44,27 @@ public static partial class ThemeManager
         _ = DwmSetWindowAttribute(handle, 33, in round, sizeof(int));   // coins arrondis, Windows 11
     }
 
+    /// <summary>Rend la fenêtre principale translucide, de 0 (opaque) à 40 %.</summary>
+    public static void SetTransparency(int percent)
+    {
+        if (Application.Current.MainWindow is not { } window || new WindowInteropHelper(window).Handle is var handle && handle == IntPtr.Zero) return;
+        const int extendedStyle = -20;
+        const long layered = 0x80000;
+        var style = GetWindowLongPtr(handle, extendedStyle).ToInt64();
+        SetWindowLongPtr(handle, extendedStyle, new IntPtr(percent > 0 ? style | layered : style & ~layered));
+        if (percent > 0) SetLayeredWindowAttributes(handle, 0, (byte)(255 * (100 - Math.Min(percent, 40)) / 100), 2);
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static partial IntPtr GetWindowLongPtr(IntPtr window, int index);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static partial IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool SetLayeredWindowAttributes(IntPtr window, uint colorKey, byte alpha, uint flags);
+
     [System.Runtime.InteropServices.LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(IntPtr window, int attribute, in int value, int size);
 }

@@ -22,17 +22,40 @@ internal static class Screenshots
             png.Save(file);
         }
 
-        await Shot("1-accueil");
-        await model.Drivers.ScanCommand.ExecuteAsync(null);
-        await Shot("2-pilotes");
-        await model.Drivers.UpdateSelectedCommand.ExecuteAsync(null);
-        await Shot("3-apres-mise-a-jour");
-        foreach (var page in model.Pages.Skip(1))
+        async Task Page(string key, string name)
         {
-            await model.NavigateAsync(page);
-            await Shot($"{model.Pages.ToList().IndexOf(page) + 3}-{page.Icon}");
+            await model.NavigateAsync(model.Pages.Single(p => p.TitleKey == key));
+            await Shot(name);
+        }
+
+        await Shot("01-accueil");
+        await model.Drivers.ScanCommand.ExecuteAsync(null);
+        await Shot("02-mises-a-jour");
+        // Second passage avec les premiers groupes repliés, pour voir la suite de la liste.
+        var folded = model.Drivers.Groups.Where(g => g.IsExpanded && g.TitleKey is not ("grp.machine" or "grp.uptodate")).ToList();
+        foreach (var g in folded) g.IsExpanded = false;
+        await Shot("02b-suite");
+        foreach (var g in folded) g.IsExpanded = true;
+        await model.Drivers.UpdateSelectedCommand.ExecuteAsync(null);
+        await Shot("03-terminees");
+        await Page("nav.boost", "04-boost");
+        await Page("nav.tools", "05-outils");
+        var tools = (ToolsViewModel)model.CurrentPage;
+        foreach (var (key, name) in new[] { ("ghosts", "06-debranches"), ("sound", "07-son") })
+        {
+            await tools.OpenCommand.ExecuteAsync(tools.Repairs.Single(c => c.Key == key));
+            if (key == "sound") await tools.RunCommand.ExecuteAsync(null);
+            await Shot(name);
+        }
+        await Page("nav.hardware", "08-infos");
+        await Page("nav.backups", "09-sauvegardes");
+        for (var i = 0; i < 6; i++)
+        {
+            model.SettingsPage.Section = i;
+            if (i == 5) model.SettingsPage.Schedule = "weekly";
+            await Page("nav.settings", $"{10 + i}-reglages");
         }
         _ = model.Dialog.AskAsync(Services.Loc.T("dlg.norestore.title"), Services.Loc.T("dlg.norestore.text"), Services.Loc.T("btn.continue"));
-        await Shot("8-dialogue");
+        await Shot("16-dialogue");
     }
 }

@@ -37,8 +37,14 @@
                     <TextBlock Text="{Binding StatusText}" Style="{StaticResource Small}" Foreground="{DynamicResource Danger}" Visibility="{Binding IsFailed, Converter={StaticResource Show}}" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding Available}" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="16,0" ToolTip="{Binding Source}"
-                           Visibility="{Binding ShowButton, Converter={StaticResource Show}}" />
+                           Visibility="{Binding ShowAvailable, Converter={StaticResource Show}}" />
                 <Grid Grid.Column="4" MinWidth="130" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Visibility="{Binding Verified, Converter={StaticResource Show}}">
+                        <v:Icon Kind="check" Width="16" Height="16" Margin="0,0,6,0" TextElement.Foreground="{DynamicResource Muted}" />
+                        <TextBlock Text="{Binding Verified}" Style="{StaticResource Small}" />
+                    </StackPanel>
+                    <Button Content="{s:T btn.page}" Visibility="{Binding HasPage, Converter={StaticResource Show}}"
+                            Command="{Binding DataContext.OpenPageCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                     <Button Content="{Binding ButtonText}" Visibility="{Binding ShowButton, Converter={StaticResource Show}}"
                             Command="{Binding DataContext.UpdateOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -114,9 +120,8 @@
                     <Grid DockPanel.Dock="Top" Margin="0,4,12,18">
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,20,0" Visibility="{Binding IsUpdating, Converter={StaticResource Show}, ConverterParameter=not}">
-                            <TextBlock Style="{StaticResource H1}">
-                                <Run Text="{Binding SummaryA, Mode=OneWay}" Foreground="{DynamicResource Accent}" /><Run Text="{Binding SummaryJoin, Mode=OneWay}" /><Run Text="{Binding SummaryB, Mode=OneWay}" Foreground="{DynamicResource Accent}" />
-                            </TextBlock>
+                            <TextBlock Style="{StaticResource H1}" Text="{Binding Summary}" />
+                            <TextBlock Style="{StaticResource Small}" FontSize="14" Foreground="{DynamicResource Accent}" Margin="0,4,0,0" Text="{Binding SummaryDetail}" Visibility="{Binding SummaryDetail, Converter={StaticResource Show}}" />
                         </StackPanel>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,20,0" Visibility="{Binding IsUpdating, Converter={StaticResource Show}}">
                             <TextBlock Style="{StaticResource H1}" Text="{Binding Progress}" />
@@ -152,12 +157,15 @@
                             <TextBlock Text="{s:T btn.rescan}" />
                         </StackPanel>
                     </Button>
-                    <Grid DockPanel.Dock="Top" HorizontalAlignment="Right" Width="240" Margin="0,0,12,8">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,12,10">
+                    <Grid DockPanel.Dock="Right" Width="220">
                         <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" FontSize="13" AutomationProperties.Name="{s:T search}" />
                         <v:Icon Kind="search" Width="16" Height="16" HorizontalAlignment="Left" Margin="9,0,0,0" IsHitTestVisible="False" TextElement.Foreground="{DynamicResource Muted}" />
                         <TextBlock Text="{s:T search}" Style="{StaticResource Small}" Margin="33,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                    Visibility="{Binding Search, Converter={StaticResource Show}, ConverterParameter=not}" />
                     </Grid>
+                    <ListBox Style="{StaticResource Chips}" ItemsSource="{Binding Categories}" SelectedValuePath="Value" SelectedValue="{Binding Category}" />
+                    </DockPanel>
                     <ScrollViewer>
                         <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" Margin="0,0,12,0" />
                     </ScrollViewer>
@@ -179,16 +187,64 @@
     <DataTemplate DataType="{x:Type vm:BoostViewModel}">
         <ScrollViewer>
             <StackPanel Margin="0,4,12,12">
-                <DockPanel Margin="0,0,0,18">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" VerticalAlignment="Center" />
-                    <StackPanel Margin="0,0,24,0">
-                        <TextBlock Style="{StaticResource H1}" Text="{s:T boost.title}" />
-                        <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{Binding Description}" Margin="0,6,0,0" />
+                <TextBlock Style="{StaticResource H1}" Text="{s:T nav.boost}" Margin="0,0,0,18" />
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="16" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Card}" Padding="24">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <Button Style="{StaticResource Primary}" Content="{Binding ButtonText}" Command="{Binding ToggleCommand}" HorizontalAlignment="Center" MinWidth="200" />
+                                <Button Style="{StaticResource Link}" Content="{s:T boost.configure}" Command="{Binding ConfigureCommand}" HorizontalAlignment="Center" Margin="0,8,0,0"
+                                        Visibility="{Binding IsInactive, Converter={StaticResource Show}, ConverterParameter=keep}" />
+                            </StackPanel>
+                            <StackPanel>
+                                <Grid Width="150" Height="150">
+                                    <Ellipse Fill="{DynamicResource SidebarBg}" />
+                                    <Path Width="150" Height="150" Stroke="{DynamicResource Muted}" StrokeThickness="12" StrokeDashArray="0.16,0.34" Data="M32.6,117.4 A60,60 0 1 1 117.4,117.4" />
+                                    <Ellipse Width="84" Height="84" Fill="{DynamicResource ControlBg}" />
+                                    <Path Data="M75,28 L79,75 H71 Z" Fill="{DynamicResource Accent}" Width="150" Height="150" RenderTransformOrigin="0.5,0.5">
+                                        <Path.RenderTransform><RotateTransform Angle="{Binding NeedleAngle, Mode=OneWay}" /></Path.RenderTransform>
+                                    </Path>
+                                    <Ellipse Width="18" Height="18" Fill="{DynamicResource Accent}" />
+                                    <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Text}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource H1}" FontSize="19" Text="{s:T boost.title}" TextAlignment="Center" Margin="0,18,0,0" />
+                                <TextBlock Style="{StaticResource Small}" FontSize="13.5" Text="{Binding Description}" TextAlignment="Center" Margin="0,8,0,20" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="24">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <Button Content="{s:T clean.run}" Command="{Binding CleanCommand}" Padding="24,10" HorizontalAlignment="Center" MinWidth="200" />
+                                <TextBlock Style="{StaticResource Small}" FontSize="13.5" Foreground="{DynamicResource Good}" Text="{Binding CleanText}" TextAlignment="Center" MinHeight="31" Margin="0,14,0,0" />
+                            </StackPanel>
+                            <StackPanel>
+                                <Grid Width="150" Height="150">
+                                    <Ellipse Fill="{DynamicResource SidebarBg}" />
+                                    <Path Width="150" Height="150" Stroke="{DynamicResource Accent}" StrokeThickness="6" StrokeDashArray="4,1" Data="M32.6,117.4 A60,60 0 1 1 117.4,117.4" />
+                                    <Ellipse Width="84" Height="84" Fill="{DynamicResource ControlBg}" />
+                                    <v:Icon Kind="broom" Width="44" Height="44" TextElement.Foreground="{DynamicResource Accent}" />
+                                </Grid>
+                                <TextBlock Style="{StaticResource H1}" FontSize="19" Text="{s:T clean.title}" TextAlignment="Center" Margin="0,18,0,0" />
+                                <TextBlock Style="{StaticResource Small}" FontSize="13.5" Text="{s:T clean.text}" TextAlignment="Center" Margin="0,8,0,20" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+                <ProgressBar IsIndeterminate="{Binding IsBusy}" Margin="0,14,0,0" Visibility="{Binding IsBusy, Converter={StaticResource Show}}" />
+
+                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource H2}" Text="{s:T clean.what}" />
+                        <ItemsControl ItemsSource="{Binding Cleanup}" ItemTemplate="{StaticResource CheckRow}" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
                     </StackPanel>
-                </DockPanel>
-                <ProgressBar IsIndeterminate="{Binding IsBusy}" Margin="0,0,0,14" Visibility="{Binding IsBusy, Converter={StaticResource Show}}" />
-                <StackPanel IsEnabled="{Binding IsInactive}" Visibility="{Binding IsInactive, Converter={StaticResource Show}}">
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                </Border>
+
+                <StackPanel IsEnabled="{Binding IsInactive}" Visibility="{Binding IsConfiguring, Converter={StaticResource Show}}">
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                         <CheckBox IsChecked="{Binding HighPerformance}">
                             <StackPanel>
                                 <TextBlock Text="{s:T boost.power}" FontSize="14" />
@@ -196,14 +252,14 @@
                             </StackPanel>
                         </CheckBox>
                     </Border>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                         <StackPanel>
                             <TextBlock Style="{StaticResource H2}" Text="{s:T boost.services}" />
                             <TextBlock Style="{StaticResource Small}" Text="{s:T boost.noservices}" Visibility="{Binding NoServices, Converter={StaticResource Show}}" />
                             <ItemsControl ItemsSource="{Binding Services}" ItemTemplate="{StaticResource CheckRow}" Focusable="False" />
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
                         <StackPanel>
                             <TextBlock Style="{StaticResource H2}" Text="{s:T boost.apps}" />
                             <TextBlock Style="{StaticResource Small}" Text="{s:T boost.noapps}" Visibility="{Binding NoApps, Converter={StaticResource Show}}" />
@@ -213,6 +269,91 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
+    </DataTemplate>
+
+    <!-- ===== Outils ===== -->
+    <DataTemplate DataType="{x:Type vm:ToolCard}">
+        <Button Style="{StaticResource CardButton}" Margin="0,0,12,12" MinHeight="118" AutomationProperties.Name="{Binding Title}"
+                Command="{Binding DataContext.OpenCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}">
+            <StackPanel>
+                <v:Icon Kind="{Binding Icon}" Width="30" Height="30" HorizontalAlignment="Left" TextElement.Foreground="{DynamicResource Accent}" />
+                <TextBlock Text="{Binding Title}" FontSize="14.5" Foreground="{DynamicResource Text}" TextWrapping="Wrap" Margin="0,14,0,0" />
+                <TextBlock Text="{Binding Badge}" Style="{StaticResource Small}" Foreground="{DynamicResource Warn}" Visibility="{Binding Badge, Converter={StaticResource Show}}" />
+            </StackPanel>
+        </Button>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:ToolPanel}">
+        <DockPanel Margin="0,0,12,0">
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" Text="{Binding Title}" />
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Small}" FontSize="14" Text="{Binding Text}" Margin="0,8,0,18" />
+            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                <Button Style="{StaticResource Primary}" Content="{Binding ActionText}" IsEnabled="{Binding CanRun}" Margin="0,0,8,0"
+                        Command="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                <Button Content="{Binding ExtraText}" IsEnabled="{Binding CanRun}" Padding="20,10" Visibility="{Binding ExtraText, Converter={StaticResource Show}}"
+                        Command="{Binding DataContext.RunExtraCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+            </WrapPanel>
+            <ProgressBar DockPanel.Dock="Top" IsIndeterminate="{Binding IsBusy}" Margin="0,0,0,16" Visibility="{Binding IsBusy, Converter={StaticResource Show}}" />
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Margin="0,0,0,12" Visibility="{Binding NeedsReboot, Converter={StaticResource Show}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{s:T btn.restart}" Command="{Binding DataContext.RebootCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                    <TextBlock Text="{s:T sum.reboot}" Foreground="{DynamicResource Text}" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+            <ScrollViewer>
+                <StackPanel>
+                    <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" Margin="0,0,0,12">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,4">
+                                    <v:Icon x:Name="Mark" Kind="check" Width="18" Height="18" Margin="0,0,10,0" TextElement.Foreground="{DynamicResource Good}" />
+                                    <TextBlock Text="{Binding Text}" FontSize="14" Foreground="{DynamicResource Text}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                </DockPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Ok}" Value="False">
+                                        <Setter TargetName="Mark" Property="Kind" Value="warning" />
+                                        <Setter TargetName="Mark" Property="TextElement.Foreground" Value="{DynamicResource Warn}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Style="{StaticResource Card}" Visibility="{Binding IsEmpty, Converter={StaticResource Show}}">
+                        <TextBlock Style="{StaticResource Small}" FontSize="14" Text="{Binding EmptyText}" />
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource CheckRow}" Focusable="False" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type vm:ToolsViewModel}">
+        <UserControl Focusable="False">
+            <Grid Margin="0,4,0,0">
+                <ScrollViewer Visibility="{Binding IsHome, Converter={StaticResource Show}}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource H1}" Text="{s:T nav.tools}" Margin="0,0,0,18" />
+                        <TextBlock Style="{StaticResource H2}" Text="{s:T tool.repairs}" />
+                        <ItemsControl ItemsSource="{Binding Repairs}" Focusable="False" Margin="0,4,0,14">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Style="{StaticResource H2}" Text="{s:T tool.others}" />
+                        <ItemsControl ItemsSource="{Binding Others}" Focusable="False" Margin="0,4,0,0">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+                <DockPanel Visibility="{Binding Panel, Converter={StaticResource Show}}">
+                    <Button DockPanel.Dock="Top" Style="{StaticResource Quiet}" Command="{Binding BackCommand}" HorizontalAlignment="Left" Margin="-7,-4,0,10">
+                        <StackPanel Orientation="Horizontal">
+                            <v:Icon Kind="back" Width="18" Height="18" Margin="0,0,8,0" />
+                            <TextBlock Text="{s:T btn.back}" />
+                        </StackPanel>
+                    </Button>
+                    <ContentControl Content="{Binding Panel}" Focusable="False" />
+                </DockPanel>
+            </Grid>
+        </UserControl>
     </DataTemplate>
 
     <!-- ===== Infos PC ===== -->
@@ -329,59 +470,158 @@
     <!-- ===== Réglages ===== -->
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
         <UserControl Focusable="False">
-            <ScrollViewer>
-                <StackPanel Margin="0,4,12,12">
-                    <TextBlock Style="{StaticResource H1}" Text="{s:T set.title}" Margin="0,0,0,18" />
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+            <DockPanel Margin="0,4,0,0">
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" Text="{s:T set.title}" Margin="0,0,0,18" />
+                <TabControl Style="{StaticResource SideTabs}" SelectedIndex="{Binding Section}">
+                    <TabItem Header="{s:T set.general}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.appearance}" />
-                            <DockPanel Margin="0,4">
-                                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Themes}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Theme}" AutomationProperties.Name="{s:T set.theme}" />
-                                <TextBlock Text="{s:T set.theme}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <DockPanel Margin="0,4">
-                                <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Languages}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{s:T set.language}" />
-                                <TextBlock Text="{s:T set.language}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
-                            </DockPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <CheckBox IsChecked="{Binding CloseToTray}" Margin="0,6"><TextBlock Text="{s:T set.tray}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <CheckBox IsChecked="{Binding RememberWindow}" Margin="0,6"><TextBlock Text="{s:T set.remember}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <DockPanel Margin="0,4">
+                                        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Themes}" SelectedValuePath="Value" SelectedValue="{Binding Theme}" AutomationProperties.Name="{s:T set.theme}" />
+                                        <TextBlock Text="{s:T set.theme}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4">
+                                        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Languages}" SelectedValuePath="Value" SelectedValue="{Binding Language}" AutomationProperties.Name="{s:T set.language}" />
+                                        <TextBlock Text="{s:T set.language}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4">
+                                        <Slider DockPanel.Dock="Right" Width="190" Maximum="40" LargeChange="10" SmallChange="2" Value="{Binding Transparency}" AutomationProperties.Name="{s:T set.transparency}" />
+                                        <TextBlock Text="{s:T set.transparency}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            <Button Content="{s:T set.recommended}" Command="{Binding RecommendedCommand}" HorizontalAlignment="Left" Padding="16,9" />
                         </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    </TabItem>
+                    <TabItem Header="{s:T set.scan}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.safety}" />
-                            <CheckBox IsChecked="{Binding CreateRestorePoint}" Margin="0,6"><TextBlock Text="{s:T set.restorepoint}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
-                            <CheckBox IsChecked="{Binding BackupDrivers}" Margin="0,6"><TextBlock Text="{s:T set.backup}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <CheckBox IsChecked="{Binding ScanAtLaunch}" Margin="0,6"><TextBlock Text="{s:T set.scanlaunch}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <CheckBox IsChecked="{Binding ScanApps}" Margin="0,6"><TextBlock Text="{s:T set.scanapps}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <CheckBox IsChecked="{Binding ScanWindows}" Margin="0,6"><TextBlock Text="{s:T set.scanwindows}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <CheckBox IsChecked="{Binding ScanComponents}" Margin="0,6"><TextBlock Text="{s:T set.scancomponents}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <CheckBox IsChecked="{Binding WatchDevices}" Margin="0,6"><TextBlock Text="{s:T set.watch}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <DockPanel Margin="0,4">
+                                        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Priorities}" SelectedValuePath="Value" SelectedValue="{Binding Priority}" AutomationProperties.Name="{s:T set.priority}" />
+                                        <TextBlock Text="{s:T set.priority}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T set.priority.text}" Margin="0,4,0,8" />
+                                    <CheckBox IsChecked="{Binding WhqlOnly}" Margin="0,6"><TextBlock Text="{s:T set.whql}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T set.whql.text}" Margin="32,0,0,0" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    </TabItem>
+                    <TabItem Header="{s:T set.drivers}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.ignored}" />
-                            <TextBlock Style="{StaticResource Small}" Text="{s:T set.ignored.none}" Visibility="{Binding NoIgnored, Converter={StaticResource Show}}" />
-                            <ItemsControl ItemsSource="{Binding Ignored}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,4">
-                                            <Button DockPanel.Dock="Right" Content="{s:T set.unignore}" Command="{Binding DataContext.UnignoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                            <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <CheckBox IsChecked="{Binding CreateRestorePoint}" Margin="0,6"><TextBlock Text="{s:T set.restorepoint}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <CheckBox IsChecked="{Binding BackupDrivers}" Margin="0,6"><TextBlock Text="{s:T set.backup}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}">
+                    </TabItem>
+                    <TabItem Header="{s:T set.ignoredtab}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource H2}" Text="{s:T set.about}" />
-                            <TextBlock Text="{Binding VersionText}" FontSize="14" Foreground="{DynamicResource Text}" />
-                            <TextBlock Style="{StaticResource Small}" Text="{s:T set.credits}" Margin="0,4,0,12" />
-                            <WrapPanel>
-                                <Button Content="{s:T set.checkupdate}" Command="{Binding CheckUpdateCommand}" Margin="0,0,8,0" />
-                                <Button Content="{s:T set.log}" Command="{Binding OpenLogCommand}" />
-                                <TextBlock Style="{StaticResource Small}" Text="{Binding UpdateText}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                            </WrapPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T set.ignored.none}" Visibility="{Binding NoIgnored, Converter={StaticResource Show}}" />
+                                    <ItemsControl ItemsSource="{Binding Ignored}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,4">
+                                                    <Button DockPanel.Dock="Right" Content="{s:T set.unignore}" Command="{Binding DataContext.UnignoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+                    </TabItem>
+                    <TabItem Header="{s:T set.silent}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <CheckBox IsChecked="{Binding SilentFullScreen}" Margin="0,6"><TextBlock Text="{s:T sil.fullscreen}" FontSize="14" TextWrapping="Wrap" /></CheckBox>
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T sil.later}" Margin="32,0,0,0" />
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{s:T sil.programs}" FontSize="14" Foreground="{DynamicResource Text}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T sil.none}" Visibility="{Binding NoSilentPrograms, Converter={StaticResource Show}}" />
+                                    <ItemsControl ItemsSource="{Binding SilentPrograms}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,4">
+                                                    <Button DockPanel.Dock="Right" Content="{s:T btn.delete}" Command="{Binding DataContext.RemoveSilentCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
+                                                    <TextBlock Text="{Binding}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="{s:T btn.add}" Command="{Binding AddSilentCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </TabItem>
+                    <TabItem Header="{s:T set.schedule}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel IsEnabled="{Binding CanSchedule}">
+                                    <DockPanel Margin="0,4">
+                                        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Frequencies}" SelectedValuePath="Value" SelectedValue="{Binding Schedule}" AutomationProperties.Name="{s:T sch.frequency}" />
+                                        <TextBlock Text="{s:T sch.frequency}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4" Visibility="{Binding HasDay, Converter={StaticResource Show}}">
+                                        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Days}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleDay}" AutomationProperties.Name="{s:T sch.day}" />
+                                        <TextBlock Text="{s:T sch.day}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel Margin="0,4" Visibility="{Binding HasSchedule, Converter={StaticResource Show}}">
+                                        <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Hours}" SelectedValuePath="Value" SelectedValue="{Binding ScheduleHour}" AutomationProperties.Name="{s:T sch.hour}" />
+                                        <TextBlock Text="{s:T sch.hour}" FontSize="14" Foreground="{DynamicResource Text}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T sch.text}" Margin="0,8,0,0" />
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T sch.portable}" Foreground="{DynamicResource Warn}" Margin="0,8,0,0" Visibility="{Binding CanSchedule, Converter={StaticResource Show}, ConverterParameter=not}" />
+                                    <TextBlock Style="{StaticResource Small}" Foreground="{DynamicResource Danger}" Text="{Binding ScheduleError}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </TabItem>
+                    <TabItem Header="{s:T set.about}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding VersionText}" FontSize="14" Foreground="{DynamicResource Text}" />
+                                    <TextBlock Style="{StaticResource Small}" Text="{s:T set.credits}" Margin="0,4,0,12" />
+                                    <WrapPanel>
+                                        <Button Content="{s:T set.checkupdate}" Command="{Binding CheckUpdateCommand}" Margin="0,0,8,8" />
+                                        <Button Content="{s:T set.log}" Command="{Binding OpenLogCommand}" Margin="0,0,0,8" />
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource Small}" Text="{Binding UpdateText}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
         </UserControl>
     </DataTemplate>
 </ResourceDictionary>

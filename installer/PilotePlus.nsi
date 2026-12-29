@@ -38,10 +38,25 @@ LangString NOT64 ${LANG_FRENCH} "PilotePlus nécessite Windows 10 ou 11 en 64 bi
 LangString NOT64 ${LANG_ENGLISH} "PilotePlus requires 64-bit Windows 10 or 11."
 
 !macro RemoveOldFiles
-  ; Un programme en cours d'exécution ne peut pas être effacé.
-  ClearErrors
-  Delete "$INSTDIR\PilotePlus.exe"
-  ${If} ${Errors}
+  ; Demande à PilotePlus, peut-être réduit près de l'horloge, de se fermer lui-même.
+  System::Call 'kernel32::OpenEventW(i 2, i 0, w "Local\PilotePlus.Quit") p .r0'
+  ${If} $0 P<> 0
+    System::Call 'kernel32::SetEvent(p r0)'
+    System::Call 'kernel32::CloseHandle(p r0)'
+  ${EndIf}
+  ; Un programme en cours d'exécution ne peut pas être effacé : on lui laisse 10 secondes.
+  StrCpy $1 0
+  ${Do}
+    ClearErrors
+    Delete "$INSTDIR\PilotePlus.exe"
+    ${IfNot} ${Errors}
+    ${OrIf} $1 >= 20
+      ${ExitDo}
+    ${EndIf}
+    IntOp $1 $1 + 1
+    Sleep 500
+  ${Loop}
+  ${If} ${FileExists} "$INSTDIR\PilotePlus.exe"
     MessageBox MB_OK|MB_ICONEXCLAMATION "$(RUNNING)" /SD IDOK
     SetErrorLevel 2
     Abort "$(RUNNING)"
@@ -84,6 +99,8 @@ Section "Uninstall"
   ; Relance les services éventuellement mis en pause par le boost.
   ExecWait '"$INSTDIR\PilotePlus.exe" --stop-boost'
   !insertmacro RemoveOldFiles
+  nsExec::Exec '"$SYSDIR\schtasks.exe" /delete /tn PilotePlus /f'
+  Pop $0
   Delete "$SMPROGRAMS\PilotePlus.lnk"
   Delete "$DESKTOP\PilotePlus.lnk"
   DeleteRegKey HKLM "${KEY}"

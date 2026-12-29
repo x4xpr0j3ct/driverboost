@@ -15,18 +15,28 @@ public sealed partial class CheckItem(string name, string detail, bool isChecked
     [ObservableProperty] public partial bool IsChecked { get; set; } = isChecked;
 }
 
-public sealed partial class BoostViewModel(IPlatform platform, DialogViewModel dialog) : PageViewModel("nav.boost", "gauge")
+public sealed partial class BoostViewModel(IPlatform platform, Settings settings, DialogViewModel dialog) : PageViewModel("nav.boost", "gauge")
 {
     public ObservableCollection<CheckItem> Services { get; } = [];
     public ObservableCollection<CheckItem> Apps { get; } = [];
+    public ObservableCollection<CheckItem> Cleanup { get; } = [];
 
-    [ObservableProperty] public partial bool HighPerformance { get; set; } = true;
+    public bool HighPerformance
+    {
+        get => settings.BoostHighPerformance;
+        set { settings.BoostHighPerformance = value; settings.Save(); OnPropertyChanged(); }
+    }
+
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ToggleCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ToggleCommand), nameof(CleanCommand))]
     public partial bool IsBusy { get; set; }
+    [ObservableProperty] public partial bool IsConfiguring { get; set; }
+    [ObservableProperty] public partial string CleanText { get; set; } = "";
 
     public bool IsActive => platform.IsBoostActive;
     public bool IsInactive => !IsActive;
+    public string StateText => Loc.T(IsActive ? "boost.state.on" : "boost.state.off");
+    public double NeedleAngle => IsActive ? 125 : -125;
     public string Description => Loc.T(IsActive ? "boost.on" : "boost.off");
     public string ButtonText => Loc.T(IsActive ? "boost.stop" : "boost.start");
     public bool NoApps => Apps.Count == 0;
@@ -41,16 +51,40 @@ public sealed partial class BoostViewModel(IPlatform platform, DialogViewModel d
             var services = await platform.GetBoostServicesAsync();
             var apps = await platform.GetRunningAppsAsync();
             Services.Clear();
-            // L'imprimante reste active par défaut ; les applications sont toujours au choix de l'utilisateur.
-            foreach (var s in services) Services.Add(new CheckItem(s.DisplayName, Loc.T("svc." + s.Name), s.Name != "Spooler", s.Name));
+            foreach (var s in services)
+            {
+                var item = new CheckItem(s.DisplayName, Loc.T("svc." + s.Name), !settings.BoostKeep.Contains(s.Name), s.Name);
+                item.PropertyChanged += (_, _) =>
+                {
+                    settings.BoostKeep.Remove(s.Name);
+                    if (!item.IsChecked) settings.BoostKeep.Add(s.Name);
+                    settings.Save();
+                };
+                Services.Add(item);
+            }
             Apps.Clear();
-            foreach (var a in apps) Apps.Add(new CheckItem(a.Title, $"{a.Name}  ·  {(a.MemoryBytes / 1_048_576.0).ToString("N0", Loc.Culture)} {Loc.T("unit.mb")}", false, a.ProcessId));
+            foreach (var a in apps) Apps.Add(new CheckItem(a.Title, $"{a.Name}  ·  {Size(a.MemoryBytes)}", false, a.ProcessId));
+            OnPropertyChanged(string.Empty);
+
+            var cleanup = await platform.Tools.AnalyzeCleanupAsync();
+            var kept = Cleanup.Where(c => !c.IsChecked).Select(c => c.Value).ToHashSet();
+            var first = Cleanup.Count == 0;
+            Cleanup.Clear();
+            // La corbeille peut contenir un fichier jeté par erreur : jamais cochée d'office.
+            foreach (var c in cleanup) Cleanup.Add(new CheckItem(Loc.T("clean." + c.Key), Loc.T("clean.detail", Size(c.Bytes), c.Files), first ? c.Key != "bin" : !kept.Contains(c.Key), c.Key));
         }
         catch (Exception e) { Log.Error("Boost", e); }
         OnPropertyChanged(string.Empty);
     }
 
+    private static string Size(long bytes) => bytes >= 1 << 30
+        ? $"{(bytes / (double)(1 << 30)).ToString("0.0", Loc.Culture)} {Loc.T("unit.gb")}"
+        : $"{(bytes / 1_048_576.0).ToString("N0", Loc.Culture)} {Loc.T("unit.mb")}";
+
     public override async void OnLanguageChanged() { if (Services.Count + Apps.Count > 0) await ActivateAsync(); base.OnLanguageChanged(); }
+
+    [RelayCommand]
+    private void Configure() => IsConfiguring = !IsConfiguring;
 
     [RelayCommand(CanExecute = nameof(NotBusy))]
     private async Task ToggleAsync()
@@ -69,6 +103,19 @@ public sealed partial class BoostViewModel(IPlatform platform, DialogViewModel d
             Log.Error("Boost", e);
             await dialog.TellAsync(Loc.T("err.title"), e.Message);
         }
+        finally { IsBusy = false; }
+        await ActivateAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(NotBusy))]
+    private async Task CleanAsync()
+    {
+        string[] keys = [.. Cleanup.Where(c => c.IsChecked).Select(c => (string)c.Value)];
+        if (keys.Length == 0) { CleanText = Loc.T("clean.nothing"); return; }
+        if (keys.Contains("bin") && !await dialog.AskAsync(Loc.T("clean.bin.title"), Loc.T("clean.bin.text"), Loc.T("btn.delete"))) return;
+        IsBusy = true;
+        try { CleanText = Loc.T("clean.done", Size(await platform.Tools.CleanAsync(keys))); }
+        catch (Exception e) { Log.Error("Nettoyage", e); await dialog.TellAsync(Loc.T("err.title"), e.Message); }
         finally { IsBusy = false; }
         await ActivateAsync();
     }
@@ -210,78 +257,4 @@ public sealed partial class BackupsViewModel(IPlatform platform, DialogViewModel
 public sealed record Choice(string Value, string Label)
 {
     public override string ToString() => Label;
-}
-
-public sealed partial class SettingsViewModel(IPlatform platform, Settings settings) : PageViewModel("nav.settings", "settings")
-{
-    public event Action? LanguageChanged;
-    public event Action? IgnoredChanged;
-
-    public IReadOnlyList<Choice> Themes =>
-        [new("auto", Loc.T("set.theme.auto")), new("light", Loc.T("set.theme.light")), new("dark", Loc.T("set.theme.dark"))];
-    public IReadOnlyList<Choice> Languages => [new("auto", Loc.T("set.language.auto")), new("fr", "Français"), new("en", "English")];
-    public ObservableCollection<IgnoredDriver> Ignored { get; } = [];
-    public bool NoIgnored => Ignored.Count == 0;
-    public string VersionText => Loc.T("set.version", AppInfo.Version);
-    [ObservableProperty] public partial string UpdateText { get; set; } = "";
-
-    public string Theme
-    {
-        get => settings.Theme;
-        set
-        {
-            if (value is null || value == settings.Theme) return; // null : la liste se recharge
-            settings.Theme = value;
-            settings.Save();
-            ThemeManager.Apply(value);
-        }
-    }
-
-    public string Language
-    {
-        get => settings.Language;
-        set
-        {
-            if (value is null || value == settings.Language) return;
-            settings.Language = value;
-            settings.Save();
-            Loc.Instance.SetLanguage(value);
-            LanguageChanged?.Invoke();
-        }
-    }
-
-    public bool CreateRestorePoint { get => settings.CreateRestorePoint; set { settings.CreateRestorePoint = value; settings.Save(); OnPropertyChanged(); } }
-    public bool BackupDrivers { get => settings.BackupDrivers; set { settings.BackupDrivers = value; settings.Save(); OnPropertyChanged(); } }
-
-    public override Task ActivateAsync()
-    {
-        Ignored.Clear();
-        foreach (var i in settings.Ignored) Ignored.Add(i);
-        UpdateText = "";
-        OnPropertyChanged(nameof(NoIgnored));
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    private async Task UnignoreAsync(IgnoredDriver driver)
-    {
-        settings.Ignored.Remove(driver);
-        settings.Save();
-        await ActivateAsync();
-        IgnoredChanged?.Invoke();
-    }
-
-    [RelayCommand]
-    private async Task CheckUpdateAsync()
-    {
-        var version = await platform.CheckAppUpdateAsync();
-        UpdateText = version is null ? Loc.T("set.uptodate") : Loc.T("set.newversion", version);
-        if (version is not null) Shell.OpenUrl(AppInfo.ReleasesPage);
-    }
-
-    [RelayCommand]
-    private static void OpenLog()
-    {
-        if (File.Exists(AppPaths.LogFile)) Shell.OpenUnelevated(AppPaths.LogFile);
-    }
 }

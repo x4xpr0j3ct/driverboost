@@ -3,7 +3,9 @@
 `catalog.json` est téléchargé par le programme à chaque analyse, depuis la branche `main`. Une copie est intégrée au programme pour le cas où GitHub est inaccessible.
 
 - `vendors` : page officielle d'un fabricant, proposée dans le menu « … » d'un périphérique.
-- `components` : composants de jeu. La présence est détectée par le nom dans les programmes installés (`detectName`, expression régulière) ou par un fichier de `System32` (`detectFile`).
+- `components` : composants de jeu. La présence est détectée par le nom dans les programmes installés (`detectName`, expression régulière) ou par un fichier de `System32` (`detectFile`). Un composant s'installe depuis `url`, ou avec winget si `wingetId` est rempli.
+- `brands` : logiciel officiel d'une marque, installé avec winget (`wingetId`) et proposé quand un identifiant matériel contient `match`.
+- `makers` : page d'assistance du fabricant du PC ou de la carte mère.
 - `drivers` : pilotes publiés par un fabricant sous forme d'installateur. La liste est vide pour l'instant.
 
 ## Ajouter un pilote

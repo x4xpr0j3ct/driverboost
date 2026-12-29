@@ -10,7 +10,7 @@ public static partial class DownloadPolicy
 {
     private static readonly string[] Domains =
     [
-        "microsoft.com", "aka.ms", "visualstudio.com", "nvidia.com", "amd.com", "intel.com",
+        "microsoft.com", "aka.ms", "visualstudio.com", "nvidia.com", "geforce.com", "amd.com", "intel.com",
         "realtek.com", "qualcomm.com", "mediatek.com", "broadcom.com", "marvell.com",
         "dell.com", "hp.com", "lenovo.com", "asus.com", "acer.com", "msi.com", "gigabyte.com", "asrock.com",
         "logitech.com", "razer.com", "samsung.com", "synaptics.com", "killernetworking.com",

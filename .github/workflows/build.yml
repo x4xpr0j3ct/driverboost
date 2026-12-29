@@ -26,7 +26,7 @@ jobs:
   windows:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/download-artifact@v4
         with: { name: PilotePlus, path: dist }
@@ -59,7 +59,7 @@ jobs:
         run: |
           foreach ($theme in 'dark', 'light') {
             $p = Start-Process "$env:ProgramFiles\PilotePlus\PilotePlus.exe" "--screenshots `"$PWD\out\$theme`" --theme $theme --lang fr" -Wait -PassThru
-            if ($p.ExitCode -ne 0 -or (Get-ChildItem "out/$theme").Count -ne 8) { throw "Captures $theme : $($p.ExitCode)" }
+            if ($p.ExitCode -ne 0 -or (Get-ChildItem "out/$theme").Count -ne 17) { throw "Captures $theme : $($p.ExitCode)" }
           }
       - name: Désinstallation
         shell: pwsh

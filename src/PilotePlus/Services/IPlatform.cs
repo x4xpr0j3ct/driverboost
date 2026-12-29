@@ -2,12 +2,25 @@ using PilotePlus.Core;
 
 namespace PilotePlus.Services;
 
+/// <summary>Ce que l'utilisateur veut inclure dans l'analyse.</summary>
+public sealed record ScanOptions(bool Components = true, bool Apps = true, bool Windows = true, bool WhqlOnly = false);
+
+public enum ExtraKind { App, Brand, Windows, Store }
+
+/// <summary>Mise à jour qui n'est pas un pilote : logiciel, correctif Windows, Microsoft Store.</summary>
+public sealed record ExtraUpdate(string Id, ExtraKind Kind, string Name, string? Current, string? Available, bool Recommended);
+
+/// <summary>Modèle du PC et version du BIOS, avec la page d'assistance du fabricant si elle est connue.</summary>
+public sealed record MachineInfo(string Maker, string Model, string BiosVersion, DateOnly? BiosDate, CatalogMaker? Support);
+
 /// <param name="Warnings">Clés de traduction des sources qui n'ont pas répondu.</param>
 public sealed record ScanResult(
     IReadOnlyList<Device> Devices,
     IReadOnlyList<DriverMatch> Drivers,
     IReadOnlyList<CatalogComponent> MissingComponents,
     IReadOnlyList<CatalogComponent> InstalledComponents,
+    IReadOnlyList<ExtraUpdate> Extras,
+    MachineInfo? Machine,
     Catalog Catalog,
     IReadOnlyList<string> Warnings);
 
@@ -33,11 +46,12 @@ public interface IPlatform : IDisposable
 {
     bool IsDemo { get; }
     ITools Tools { get; }
-    Task<ScanResult> ScanAsync(IProgress<string> progress, CancellationToken ct);
+    Task<ScanResult> ScanAsync(ScanOptions options, IProgress<string> progress, CancellationToken ct);
 
     Task<bool> CreateRestorePointAsync(string description);
     Task<InstallResult> InstallDriverAsync(DriverMatch match, bool backup, IProgress<InstallStep> progress, CancellationToken ct);
     Task<InstallResult> InstallComponentAsync(CatalogComponent component, IProgress<InstallStep> progress, CancellationToken ct);
+    Task<InstallResult> InstallExtraAsync(ExtraUpdate update, IProgress<InstallStep> progress);
 
     Task<IReadOnlyList<DriverBackup>> GetBackupsAsync();
     Task<InstallResult> RestoreAsync(DriverBackup backup);

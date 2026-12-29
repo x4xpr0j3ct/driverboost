@@ -9,6 +9,10 @@
     { "name": "Logitech", "match": ["USB\\VID_046D", "HID\\VID_046D"], "url": "https://support.logitech.com/" }
   ],
   "components": [
+    { "id": "vc2005-x86", "name": "Microsoft Visual C++ 2005 Redistributable (x86)", "version": "8.0.61001", "url": "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x86.EXE", "publisher": "Microsoft Corporation", "silentArgs": "/q", "detectName": "Visual C\\+\\+ 2005 Redistributable$" },
+    { "id": "vc2005-x64", "name": "Microsoft Visual C++ 2005 Redistributable (x64)", "version": "8.0.61001", "url": "https://download.microsoft.com/download/8/B/4/8B42259F-5D70-43F4-AC2E-4B208FD8D66A/vcredist_x64.EXE", "publisher": "Microsoft Corporation", "silentArgs": "/q", "detectName": "Visual C\\+\\+ 2005 Redistributable \\(x64\\)" },
+    { "id": "vc2008-x86", "name": "Microsoft Visual C++ 2008 Redistributable (x86)", "version": "9.0.30729", "url": "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe", "publisher": "Microsoft Corporation", "silentArgs": "/q", "detectName": "Visual C\\+\\+ 2008 Redistributable - x86" },
+    { "id": "vc2008-x64", "name": "Microsoft Visual C++ 2008 Redistributable (x64)", "version": "9.0.30729", "url": "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe", "publisher": "Microsoft Corporation", "silentArgs": "/q", "detectName": "Visual C\\+\\+ 2008 Redistributable - x64" },
     { "id": "vc2010-x86", "name": "Microsoft Visual C++ 2010 Redistributable (x86)", "version": "10.0.40219", "url": "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x86.exe", "publisher": "Microsoft Corporation", "silentArgs": "/q /norestart", "detectName": "Visual C\\+\\+ 2010 +x86 Redistributable" },
     { "id": "vc2010-x64", "name": "Microsoft Visual C++ 2010 Redistributable (x64)", "version": "10.0.40219", "url": "https://download.microsoft.com/download/1/6/5/165255E7-1014-4D0A-B094-B6A430A6BFFC/vcredist_x64.exe", "publisher": "Microsoft Corporation", "silentArgs": "/q /norestart", "detectName": "Visual C\\+\\+ 2010 +x64 Redistributable" },
     { "id": "vc2012-x86", "name": "Microsoft Visual C++ 2012 Redistributable (x86)", "version": "11.0.61030", "url": "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe", "publisher": "Microsoft Corporation", "silentArgs": "/install /quiet /norestart", "detectName": "Visual C\\+\\+ 2012 Redistributable \\(x86\\)" },
@@ -18,7 +22,31 @@
     { "id": "vc14-x86", "name": "Microsoft Visual C++ 2015-2022 Redistributable (x86)", "version": "14.x", "url": "https://aka.ms/vs/17/release/vc_redist.x86.exe", "publisher": "Microsoft Corporation", "silentArgs": "/install /quiet /norestart", "detectName": "Visual C\\+\\+ (2015-20\\d\\d|v14) Redistributable \\(x86\\)" },
     { "id": "vc14-x64", "name": "Microsoft Visual C++ 2015-2022 Redistributable (x64)", "version": "14.x", "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe", "publisher": "Microsoft Corporation", "silentArgs": "/install /quiet /norestart", "detectName": "Visual C\\+\\+ (2015-20\\d\\d|v14) Redistributable \\(x64\\)" },
     { "id": "xna40", "name": "Microsoft XNA Framework Redistributable 4.0", "version": "4.0.30901", "url": "https://download.microsoft.com/download/A/C/2/AC2C903B-E6E8-42C2-9FD7-BEBAC362A930/xnafx40_redist.msi", "publisher": "Microsoft Corporation", "silentArgs": "", "detectName": "XNA Framework Redistributable 4\\.0" },
-    { "id": "directx9", "name": "DirectX 9.0c End-User Runtime", "version": "9.29.1974", "url": "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe", "publisher": "Microsoft Corporation", "silentArgs": "/Q", "detectFile": "d3dx9_43.dll" }
+    { "id": "directx9", "name": "DirectX 9.0c End-User Runtime", "version": "9.29.1974", "url": "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe", "publisher": "Microsoft Corporation", "silentArgs": "/Q", "detectFile": "d3dx9_43.dll" },
+    { "id": "dotnet10", "name": ".NET Desktop Runtime 10 (x64)", "version": "10.x", "url": "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe", "publisher": "Microsoft Corporation", "silentArgs": "/install /quiet /norestart", "detectName": "Windows Desktop Runtime - 10\\..*\\(x64\\)" },
+    { "id": "openal", "name": "OpenAL", "version": "2.1", "wingetId": "CreativeTechnology.OpenAL", "detectFile": "OpenAL32.dll" },
+    { "id": "physx", "name": "NVIDIA PhysX", "version": "9.x", "wingetId": "Nvidia.PhysX", "detectName": "^NVIDIA PhysX" }
+  ],
+  "brands": [
+    { "name": "Logitech G HUB", "match": ["VID_046D"], "wingetId": "Logitech.GHUB", "detectName": "Logitech G HUB" },
+    { "name": "Logi Options+", "match": ["VID_046D"], "wingetId": "Logitech.OptionsPlus", "detectName": "Logi Options\\+" },
+    { "name": "Razer Synapse", "match": ["VID_1532"], "wingetId": "RazerInc.RazerInstaller.Synapse4", "detectName": "Razer Synapse" },
+    { "name": "SteelSeries GG", "match": ["VID_1038"], "wingetId": "SteelSeries.GG", "detectName": "SteelSeries GG" },
+    { "name": "Corsair iCUE", "match": ["VID_1B1C"], "wingetId": "Corsair.iCUE.5", "detectName": "iCUE" },
+    { "name": "Elgato Stream Deck", "match": ["VID_0FD9"], "wingetId": "Elgato.StreamDeck", "detectName": "Stream Deck" },
+    { "name": "Intel Driver & Support Assistant", "match": ["PCI\\VEN_8086"], "wingetId": "Intel.IntelDriverAndSupportAssistant", "detectName": "Intel.*Driver.*Support Assistant" }
+  ],
+  "makers": [
+    { "name": "ASUS", "match": ["ASUS"], "url": "https://www.asus.com/support/download-center/" },
+    { "name": "MSI", "match": ["Micro-Star", "MSI"], "url": "https://www.msi.com/support/download" },
+    { "name": "Gigabyte", "match": ["Gigabyte"], "url": "https://www.gigabyte.com/Support" },
+    { "name": "ASRock", "match": ["ASRock"], "url": "https://www.asrock.com/support/index.asp" },
+    { "name": "Dell / Alienware", "match": ["Dell", "Alienware"], "url": "https://www.dell.com/support/home/" },
+    { "name": "HP", "match": ["HP", "Hewlett"], "url": "https://support.hp.com/drivers" },
+    { "name": "Lenovo", "match": ["LENOVO"], "url": "https://pcsupport.lenovo.com/" },
+    { "name": "Acer", "match": ["Acer"], "url": "https://www.acer.com/support" },
+    { "name": "Samsung", "match": ["SAMSUNG"], "url": "https://www.samsung.com/support/" },
+    { "name": "Microsoft Surface", "match": ["Microsoft Corporation"], "url": "https://support.microsoft.com/surface" }
   ],
   "drivers": []
 }

@@ -5,6 +5,8 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <UseWPF>true</UseWPF>
+    <!-- Seulement pour l'icône près de l'horloge, que WPF ne propose pas. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\PilotePlus.ico</ApplicationIcon>
@@ -21,6 +23,8 @@
     <EmbeddedResource Include="..\..\catalog\catalog.json" LogicalName="catalog.json" />
     <Resource Include="Assets\PilotePlus.ico" />
     <Resource Include="Assets\Logo.png" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
     <Using Include="System.IO" />
     <Using Include="System.Net.Http" />
   </ItemGroup>

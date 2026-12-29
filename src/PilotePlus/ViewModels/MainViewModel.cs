@@ -12,17 +12,19 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _platform = platform;
         Drivers = new DriversViewModel(platform, settings, Dialog);
-        var boost = new BoostViewModel(platform, Dialog);
-        var settingsPage = new SettingsViewModel(platform, settings);
-        Pages = [Drivers, boost, new HardwareViewModel(platform), new BackupsViewModel(platform, Dialog), settingsPage];
-        settingsPage.LanguageChanged += () => { foreach (var p in Pages) p.OnLanguageChanged(); OnPropertyChanged(nameof(UpdateBanner)); };
-        settingsPage.IgnoredChanged += Drivers.Rebuild;
+        var tools = new ToolsViewModel(platform, Dialog);
+        SettingsPage = new SettingsViewModel(platform, settings);
+        Pages = [Drivers, new BoostViewModel(platform, settings, Dialog), tools, new HardwareViewModel(platform), new BackupsViewModel(platform, Dialog), SettingsPage];
+        tools.PageRequested += key => _ = NavigateAsync(Pages.Single(p => p.TitleKey == key));
+        SettingsPage.LanguageChanged += () => { foreach (var p in Pages) p.OnLanguageChanged(); OnPropertyChanged(nameof(UpdateBanner)); };
+        SettingsPage.ListChanged += Drivers.Rebuild;
         CurrentPage = Drivers;
         Drivers.IsSelected = true;
     }
 
     public DialogViewModel Dialog { get; } = new();
     public DriversViewModel Drivers { get; }
+    public SettingsViewModel SettingsPage { get; }
     public IReadOnlyList<PageViewModel> Pages { get; }
     public string Version => "v" + AppInfo.Version;
     public bool IsDemo => _platform.IsDemo;

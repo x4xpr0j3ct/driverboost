@@ -20,11 +20,17 @@ public sealed partial class DriverRow : ObservableObject
     public CatalogVendor? Vendor { get; init; }
     public DriverMatch? Match { get; init; }
     public CatalogComponent? Component { get; init; }
+    public ExtraUpdate? Extra { get; init; }
+    /// <summary>Page officielle ouverte par un bouton, quand PilotePlus n'installe pas lui-même.</summary>
+    public string? PageUrl { get; init; }
+    /// <summary>« À jour » pour un élément vérifié, vide pour les autres.</summary>
+    public string Verified { get; init; } = "";
 
-    public bool CanInstall => Match is not null || Component is not null;
+    public bool CanInstall => Match is not null || Component is not null || Extra is not null;
     /// <summary>Une fois la mise à jour faite, l'ancienne version affichée serait fausse.</summary>
     public bool ShowDetail => Detail.Length > 0 && !IsDone;
     public bool IsProblem => Icon == "warning";
+    public bool HasPage => PageUrl is not null;
     public bool HasMenu => Vendor is not null || HardwareId is not null;
     public bool CanIgnore => Match is not null;
     public string VendorText => Vendor is null ? "" : Loc.T("row.vendor", Vendor.Name);
@@ -34,17 +40,18 @@ public sealed partial class DriverRow : ObservableObject
     [ObservableProperty] public partial bool IsChecked { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowButton), nameof(ButtonText), nameof(IsWorking), nameof(IsDone), nameof(IsFailed), nameof(CanCheck), nameof(ShowDetail))]
+    [NotifyPropertyChangedFor(nameof(ShowButton), nameof(ShowAvailable), nameof(ButtonText), nameof(IsWorking), nameof(IsDone), nameof(IsFailed), nameof(CanCheck), nameof(ShowDetail))]
     public partial RowStatus Status { get; set; }
 
     [ObservableProperty] public partial string StatusText { get; set; } = "";
 
     public bool ShowButton => CanInstall && Status is RowStatus.Ready or RowStatus.Failed;
     public bool CanCheck => ShowButton;
+    public bool ShowAvailable => Available.Length > 0 && (ShowButton || !CanInstall);
     public bool IsWorking => Status == RowStatus.Working;
     public bool IsDone => Status == RowStatus.Done;
     public bool IsFailed => Status == RowStatus.Failed;
-    public string ButtonText => Loc.T(Status == RowStatus.Failed ? "btn.retry" : Component is not null ? "btn.install" : "btn.update");
+    public string ButtonText => Loc.T(Status == RowStatus.Failed ? "btn.retry" : Component is not null || Extra?.Kind == ExtraKind.Brand ? "btn.install" : "btn.update");
 }
 
 public sealed partial class DriverGroup : ObservableObject
@@ -52,8 +59,9 @@ public sealed partial class DriverGroup : ObservableObject
     private readonly IReadOnlyList<DriverRow> _all;
     private bool _syncing;
 
-    public DriverGroup(string titleKey, IReadOnlyList<DriverRow> rows, bool isExpanded = true)
+    public DriverGroup(string titleKey, string category, IReadOnlyList<DriverRow> rows, bool isExpanded = true)
     {
+        Category = category;
         TitleKey = titleKey;
         _all = rows;
         Rows = new(rows);
@@ -64,6 +72,7 @@ public sealed partial class DriverGroup : ObservableObject
     }
 
     public string TitleKey { get; }
+    public string Category { get; }
     public IReadOnlyList<DriverRow> All => _all;
     public ObservableCollection<DriverRow> Rows { get; }
     public bool CanCheck { get; }
@@ -95,10 +104,11 @@ public sealed partial class DriverGroup : ObservableObject
         CheckedChanged?.Invoke();
     }
 
-    public void Filter(string text)
+    public void Filter(string text, string category)
     {
         Rows.Clear();
-        foreach (var r in _all.Where(r => r.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase))) Rows.Add(r);
+        if (category.Length == 0 || category == Category)
+            foreach (var r in _all.Where(r => r.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase))) Rows.Add(r);
         OnPropertyChanged(nameof(IsVisible));
     }
 }
@@ -106,6 +116,18 @@ public sealed partial class DriverGroup : ObservableObject
 public sealed partial class DriversViewModel(IPlatform platform, Settings settings, DialogViewModel dialog)
     : PageViewModel("nav.drivers", "refresh")
 {
+    /// <summary>Filtres affichés au-dessus de la liste.</summary>
+    public IReadOnlyList<Choice> Categories =>
+        [new("", Loc.T("cat.all")), new("drivers", Loc.T("cat.drivers")), new("games", Loc.T("cat.games")), new("apps", Loc.T("cat.apps")), new("windows", Loc.T("cat.windows"))];
+    [ObservableProperty] public partial string Category { get; set; } = "";
+    partial void OnCategoryChanged(string value) => ApplyFilter();
+    private void ApplyFilter() { foreach (var g in Groups) g.Filter(Search.Trim(), Category ?? ""); }
+
+    /// <summary>Nombre d'éléments trouvés par la dernière analyse, pour la notification.</summary>
+    public int Pending { get; private set; }
+    /// <summary>Les installations demandées sont terminées.</summary>
+    public event Action? Finished;
+
     private CancellationTokenSource? _cancel;
     private ScanResult? _result;
 
@@ -126,9 +148,8 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
     public partial bool IsUpdating { get; set; }
 
     [ObservableProperty] public partial string ScanStep { get; set; } = "";
-    [ObservableProperty] public partial string SummaryA { get; set; } = "";
-    [ObservableProperty] public partial string SummaryJoin { get; set; } = "";
-    [ObservableProperty] public partial string SummaryB { get; set; } = "";
+    [ObservableProperty] public partial string Summary { get; set; } = "";
+    [ObservableProperty] public partial string SummaryDetail { get; set; } = "";
     [ObservableProperty] public partial bool IsAllGood { get; set; }
     [ObservableProperty] public partial string Progress { get; set; } = "";
     [ObservableProperty] public partial double ProgressValue { get; set; }
@@ -139,7 +160,7 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
     public bool IsBusy => IsScanning || IsUpdating;
     public string LastScan => settings.LastScan is { } d ? Loc.T("idle.last", d.ToString("g", Loc.Culture)) : Loc.T("idle.never");
 
-    partial void OnSearchChanged(string value) { foreach (var g in Groups) g.Filter(value.Trim()); }
+    partial void OnSearchChanged(string value) => ApplyFilter();
 
     public override void OnLanguageChanged()
     {
@@ -153,7 +174,7 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
     private bool NotUpdating => !IsUpdating;
 
     [RelayCommand(CanExecute = nameof(NotUpdating))]
-    private async Task ScanAsync()
+    public async Task ScanAsync()
     {
         _cancel = new CancellationTokenSource();
         IsScanning = true;
@@ -161,7 +182,7 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
         Search = "";
         try
         {
-            _result = await platform.ScanAsync(new Progress<string>(k => ScanStep = Loc.T(k)), _cancel.Token);
+            _result = await platform.ScanAsync(new ScanOptions(settings.ScanComponents, settings.ScanApps, settings.ScanWindows, settings.WhqlOnly), new Progress<string>(k => ScanStep = Loc.T(k)), _cancel.Token);
             NeedsReboot = false;
             settings.LastScan = DateTime.Now;
             settings.Save();
@@ -191,35 +212,67 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
     private void Build(ScanResult result)
     {
         var ignored = settings.Ignored.Select(i => i.Key).ToHashSet();
-        var matches = result.Drivers.Select(m => ToRow(m, result.Catalog)).Where(r => !ignored.Contains(r.IgnoreKey)).ToList();
-        var offered = result.Drivers.Where(m => m.Rank is OfferRank.Newer or OfferRank.Missing).Select(m => m.Device?.DeviceId).ToHashSet();
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var matches = result.Drivers.Select(m => ToRow(m, result.Catalog)).Where(r => !ignored.Contains(r.IgnoreKey))
+            .ToLookup(r => DriverMatcher.IsRecommended(r.Match!, settings.StabilityFirst, today));
+        var extras = result.Extras.Select(ToRow).ToLookup(r => r.Extra!.Kind);
+        var offered = matches[true].Select(r => r.Match!.Device?.DeviceId).ToHashSet();
         var rest = result.Devices.Where(d => !offered.Contains(d.DeviceId)).ToLookup(d => d.HasProblem);
+        // Sans réponse de Windows Update, rien ne permet d'affirmer que les autres pilotes sont à jour.
+        var verified = Loc.T(result.Warnings.Contains("warn.wu") ? "st.unverified" : "st.uptodate");
 
         Groups.Clear();
-        void Add(string key, IEnumerable<DriverRow> rows, bool check = false, bool expanded = true)
+        void Add(string key, string category, IEnumerable<DriverRow> rows, bool check = false, bool expanded = true)
         {
             var list = rows.ToList();
             if (list.Count == 0) return;
-            foreach (var r in list) r.IsChecked = check;
-            var group = new DriverGroup(key, list, expanded);
+            foreach (var r in list) r.IsChecked = check && r.Extra?.Recommended != false;
+            var group = new DriverGroup(key, category, list, expanded);
             group.CheckedChanged += OnSelectionChanged;
             Groups.Add(group);
         }
-        Add("grp.outdated", matches.Where(r => r.Match!.Rank is OfferRank.Newer or OfferRank.Missing), check: true);
-        Add("grp.problem", rest[true].Select(d => ToRow(d, result.Catalog)));
-        Add("grp.components", result.MissingComponents.Select(c => new DriverRow
+        Add("grp.outdated", "drivers", matches[true], check: true);
+        Add("grp.problem", "drivers", rest[true].Select(d => ToRow(d, result.Catalog, "")));
+        Add("grp.windows", "windows", extras[ExtraKind.Windows], check: true);
+        Add("grp.apps", "apps", extras[ExtraKind.App].Concat(extras[ExtraKind.Store]));
+        Add("grp.components", "games", result.MissingComponents.Select(c => new DriverRow
         {
-            Name = c.Name, Icon = "gamepad", Component = c, Available = Loc.T("row.available", c.Version), Source = Loc.T("row.catalog"),
+            Name = c.Name, Icon = "gamepad", Component = c, Available = Loc.T("row.available", c.Version),
+            Source = Loc.T(c.WingetId is null ? "row.catalog" : "row.winget"),
         }));
-        Add("grp.optional", matches.Where(r => r.Match!.Rank is OfferRank.Unknown or OfferRank.Older), expanded: false);
-        Add("grp.uptodate", rest[false].Where(d => d.IsThirdPartyDriver).OrderBy(d => d.Name).Select(d => ToRow(d, result.Catalog))
-            .Concat(result.InstalledComponents.Select(c => new DriverRow { Name = c.Name, Icon = "gamepad" })), expanded: false);
+        Add("grp.brands", "drivers", extras[ExtraKind.Brand]);
+        Add("grp.optional", "drivers", matches[false], expanded: false);
+        if (result.Machine is { } pc)
+            Add("grp.machine", "drivers", [new DriverRow
+            {
+                Name = $"{pc.Maker} {pc.Model}".Trim(), Icon = "board", PageUrl = pc.Support?.Url,
+                Detail = Loc.T("row.bios", VersionText(pc.BiosVersion, pc.BiosDate)),
+            }]);
+        var expandAll = Groups.All(g => g.TitleKey is not ("grp.outdated" or "grp.problem" or "grp.windows"));
+        Add("grp.uptodate", "drivers", rest[false].Where(d => d.DriverVersion is not null && !HiddenClasses.Contains(d.ClassName))
+            .OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).Select(d => ToRow(d, result.Catalog, verified)), expanded: expandAll);
+        Add("grp.gamesok", "games", result.InstalledComponents.Select(c => new DriverRow { Name = c.Name, Icon = "gamepad", Verified = Loc.T("st.done") }), expanded: false);
 
         Warnings.Clear();
         foreach (var w in result.Warnings) Warnings.Add(Loc.T(w));
+        ApplyFilter();
         Summarize();
         OnSelectionChanged();
     }
+
+    // Éléments internes à Windows, sans intérêt dans la liste.
+    private static readonly HashSet<string> HiddenClasses =
+        new(StringComparer.OrdinalIgnoreCase) { "Volume", "VolumeSnapshot", "SoftwareDevice", "SoftwareComponent", "Extension", "PrintQueue", "LegacyDriver" };
+
+    private static DriverRow ToRow(ExtraUpdate u) => new()
+    {
+        Name = u.Name,
+        Icon = u.Kind switch { ExtraKind.Windows => "windows", ExtraKind.Store => "store", ExtraKind.Brand => "input", _ => "app" },
+        Extra = u,
+        Detail = u.Kind switch { ExtraKind.Brand => Loc.T("row.brand"), ExtraKind.Store => Loc.T("row.store"), _ => u.Current is null ? "" : Loc.T("row.current", u.Current) },
+        Available = u.Available is null ? "" : Loc.T("row.available", u.Available),
+        Source = Loc.T(u.Kind == ExtraKind.Windows ? "row.wu" : "row.winget"),
+    };
 
     /// <summary>Retire un élément installé des résultats, pour qu'il ne revienne pas au prochain affichage.</summary>
     private void Forget(DriverRow row)
@@ -229,21 +282,25 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
         {
             Drivers = [.. _result.Drivers.Where(m => m != row.Match)],
             Devices = [.. _result.Devices.Where(d => row.Match is null || d != row.Match.Device)],
+            Extras = [.. _result.Extras.Where(e => e != row.Extra)],
             MissingComponents = [.. _result.MissingComponents.Where(c => c != row.Component)],
         };
     }
 
     private void Summarize()
     {
-        int Pending(string key) => Groups.Where(g => g.TitleKey == key).SelectMany(g => g.All).Count(r => r.Status != RowStatus.Done);
-        var drivers = Pending("grp.outdated");
-        var components = Pending("grp.components");
+        int Count(string key, Func<DriverRow, bool>? only = null) =>
+            Groups.Where(g => g.TitleKey == key).SelectMany(g => g.All).Count(r => r.Status != RowStatus.Done && only?.Invoke(r) != false);
+        (string Key, int Count)[] counts =
+        [
+            ("sum.drivers", Count("grp.outdated")), ("sum.windows", Count("grp.windows", r => r.Extra!.Recommended)),
+            ("sum.apps", Count("grp.apps", r => r.Extra!.Kind == ExtraKind.App)), ("sum.components", Count("grp.components")),
+        ];
+        Pending = counts.Sum(c => c.Count);
         var incomplete = _result?.Warnings.Contains("warn.wu") == true;
-        SummaryA = drivers > 0 ? Loc.N("sum.outdated", drivers) : "";
-        SummaryB = components > 0 ? Loc.N("sum.components", components) : "";
-        SummaryJoin = drivers > 0 && components > 0 ? Loc.T("sum.and")
-            : drivers + components > 0 ? "" : Loc.T(incomplete ? "sum.unknown" : "sum.ok");
-        IsAllGood = drivers + components == 0 && !incomplete;
+        Summary = Pending > 0 ? Loc.N("sum.total", Pending) : Loc.T(incomplete ? "sum.unknown" : "sum.ok");
+        SummaryDetail = string.Join("  ·  ", counts.Where(c => c.Count > 0).Select(c => Loc.N(c.Key, c.Count)));
+        IsAllGood = Pending == 0 && !incomplete;
     }
 
     private static string VersionText(string? version, DateOnly? date) =>
@@ -267,11 +324,13 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
         };
     }
 
-    private static DriverRow ToRow(Device d, Catalog catalog) => new()
+    private static DriverRow ToRow(Device d, Catalog catalog, string verified) => new()
     {
+        Verified = verified,
         Name = d.Name,
         Icon = d.HasProblem ? "warning" : IconFor(d.ClassName),
-        Detail = d.HasProblem ? Loc.T("row.error", d.ErrorCode) : VersionText(d.DriverVersion, d.DriverDate),
+        Detail = d.HasProblem ? Loc.T("row.error", d.ErrorCode) : d.DriverVersion ?? "",
+        Available = d.HasProblem || d.DriverDate is null ? "" : Loc.T("row.date", d.DriverDate.Value.ToString("d", Loc.Culture)),
         HardwareId = d.HardwareIds.FirstOrDefault(),
         Vendor = catalog.FindVendor(d),
     };
@@ -298,10 +357,7 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
         get
         {
             var checkedCount = Selected.Count();
-            var outdated = Groups.FirstOrDefault(g => g.TitleKey == "grp.outdated");
-            return checkedCount == 0 ? Loc.T("btn.updatenone")
-                // « Tout » n'est écrit que si tous les pilotes obsolètes sont réellement cochés.
-                : Loc.T(outdated?.All.Where(r => r.CanCheck).All(r => r.IsChecked) == true ? "btn.updateselected" : "btn.updatesome", checkedCount);
+            return checkedCount == 0 ? Loc.T("btn.updatenone") : Loc.T("btn.updatesome", checkedCount);
         }
     }
 
@@ -327,7 +383,7 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
         foreach (var r in rows) (r.Status, r.StatusText) = (RowStatus.Waiting, Loc.T("st.waiting"));
         try
         {
-            if (settings.CreateRestorePoint && rows.Any(r => r.Match is not null))
+            if (settings.CreateRestorePoint && rows.Any(r => r.Match is not null || r.Extra?.Kind == ExtraKind.Windows))
             {
                 Progress = Loc.T("sum.restorepoint");
                 if (!await platform.CreateRestorePointAsync("PilotePlus")
@@ -341,8 +397,8 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
                 row.Status = RowStatus.Working;
                 var step = new Progress<InstallStep>(s => { if (row.Status == RowStatus.Working) row.StatusText = Loc.T("st." + s); });
                 // L'arrêt se fait entre deux éléments : couper une installation en cours serait dangereux.
-                var result = row.Match is { } match
-                    ? await platform.InstallDriverAsync(match, settings.BackupDrivers, step, CancellationToken.None)
+                var result = row.Match is { } match ? await platform.InstallDriverAsync(match, settings.BackupDrivers, step, CancellationToken.None)
+                    : row.Extra is { } extra ? await platform.InstallExtraAsync(extra, step)
                     : await platform.InstallComponentAsync(row.Component!, step, CancellationToken.None);
                 row.Status = result.Success ? RowStatus.Done : RowStatus.Failed;
                 row.StatusText = result.Success ? Loc.T(result.RebootRequired ? "st.reboot" : "st.done") : Loc.T("st.failed", result.Error);
@@ -361,6 +417,7 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
         {
             foreach (var r in rows.Where(r => r.Status is RowStatus.Waiting or RowStatus.Working)) (r.Status, r.StatusText) = (RowStatus.Ready, "");
             IsUpdating = false;
+            Finished?.Invoke();
             Summarize();
             OnSelectionChanged();
         }
@@ -376,6 +433,9 @@ public sealed partial class DriversViewModel(IPlatform platform, Settings settin
 
     [RelayCommand]
     private static void OpenVendor(DriverRow row) => Shell.OpenUrl(row.Vendor?.Url ?? "");
+
+    [RelayCommand]
+    private static void OpenPage(DriverRow row) => Shell.OpenUrl(row.PageUrl ?? "");
 
     [RelayCommand]
     private static void CopyId(DriverRow row) => ClipboardHelper.Copy(row.HardwareId);
