@@ -42,7 +42,14 @@ jobs:
         run: |
           New-Item out -ItemType Directory | Out-Null
           $p = Start-Process "$env:ProgramFiles\PilotePlus\PilotePlus.exe" "--diagnostic `"$PWD\out\diagnostic.txt`" --self-test" -Wait -PassThru
-          Get-Content out/diagnostic.txt -Encoding utf8
+          $report = Get-Content out/diagnostic.txt -Encoding utf8 -Raw
+          $report
+          # Rend le rapport lisible sur la page du run, sans télécharger d'archive.
+          "``````text`n$report`n``````" | Out-File $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          for ($i = 0; $i -lt $report.Length; $i += 3000) {
+            $part = $report.Substring($i, [Math]::Min(3000, $report.Length - $i))
+            "::notice title=Autotest::" + $part.Replace('%', '%25').Replace("`r", '').Replace("`n", '%0A')
+          }
           if ($p.ExitCode -ne 0) {
             Get-Content "$env:ProgramData\PilotePlus\PilotePlus.log" -Encoding utf8
             throw "Autotest : $($p.ExitCode)"
